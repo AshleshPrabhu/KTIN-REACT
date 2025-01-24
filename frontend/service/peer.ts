@@ -36,7 +36,7 @@
 // }
 
 // import { RTCPeerConnection } from 'wrtc'; // Importing RTCPeerConnection
-"use client";
+
 
 class PeerService {
     private peer: RTCPeerConnection | null = null;
@@ -48,24 +48,35 @@ class PeerService {
     }
 
     private initializePeer(): void {
-        if (!this.peer) {
-            this.peer = new RTCPeerConnection({
-                iceServers: [
-                    {
-                        urls: ["stun:stun.l.google.com:19302"], // Public STUN server
-                    },
-                ],
-            });
+        if (this.peer) {
+            this.peer.close(); // Close the existing peer connection
         }
+
+        this.peer = new RTCPeerConnection({
+            iceServers: [
+                {
+                    urls: ["stun:stun.l.google.com:19302"], // Public STUN server
+                },
+            ],
+        });
     }
 
     async getAnswer(offer: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit | undefined> {
         if (this.peer) {
             try {
-                await this.peer.setRemoteDescription(offer);
+                if (this.peer.signalingState !== "stable") {
+                    console.warn("PeerConnection is not in a stable state. Resetting...");
+                    this.initializePeer();
+                }
+
+                console.log("Setting remote description with offer:", offer);
+                await this.peer.setRemoteDescription(new RTCSessionDescription(offer));
+
                 const answer = await this.peer.createAnswer();
+                console.log("Answer created:", answer);
+
                 await this.peer.setLocalDescription(answer);
-                return answer;
+                return this.peer.localDescription ?? undefined;
             } catch (error) {
                 console.error("Error creating answer:", error);
             }
@@ -75,7 +86,13 @@ class PeerService {
     async setLocalDescription(answer: RTCSessionDescriptionInit): Promise<void> {
         if (this.peer) {
             try {
-                await this.peer.setRemoteDescription(answer);
+                if (this.peer.signalingState !== "stable") {
+                    console.warn("PeerConnection is not in a stable state. Resetting...");
+                    this.initializePeer();
+                }
+
+                console.log("Setting remote description with answer:", answer);
+                await this.peer.setRemoteDescription(new RTCSessionDescription(answer));
             } catch (error) {
                 console.error("Error setting remote description:", error);
             }
@@ -87,7 +104,7 @@ class PeerService {
             try {
                 const offer = await this.peer.createOffer();
                 await this.peer.setLocalDescription(offer);
-                return offer;
+                return this.peer.localDescription ?? undefined;
             } catch (error) {
                 console.error("Error creating offer:", error);
             }
@@ -100,3 +117,6 @@ class PeerService {
 }
 
 export default new PeerService();
+
+
+

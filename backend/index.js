@@ -37,59 +37,103 @@ io.on("connection", (socket) => {
     });
 
     // Add to queue
-    socket.on("add:queue", async(data) => {
+    socket.on("add:queue", async (data) => {
         const { email } = data;
-        emailToSocketIdMap.set(email, socket.id);
-        socketidToEmailMap.set(socket.id, email);
-        userQueue.add({ email, socketId: socket.id });
-        socket.emit("user:added", { email, socketId: socket.id });
+    
+        // Check if the email already exists in the maps
+        if (emailToSocketIdMap.has(email)) {
+            const existingSocketId = emailToSocketIdMap.get(email);
+    
+            // Remove old mappings
+            emailToSocketIdMap.delete(email);
+            socketidToEmailMap.delete(existingSocketId);
+    
+            // Notify the previous socket (optional)
+            io.to(existingSocketId).emit("user:removed", { email });
+        }
+    
+        // Check if the email already exists in the queue
+        const existingJobs = await userQueue.getJobs(["waiting", "active", "delayed", "paused"]);
+        const existingJob = existingJobs.find(job => job?.data?.email === email);
+    
+        if (existingJob) {
+            // Update job data if it already exists
+            await existingJob.update({ email, socketId: socket.id });
+    
+            // Update the mappings
+            emailToSocketIdMap.set(email, socket.id);
+            socketidToEmailMap.set(socket.id, email);
+    
+            // Notify the client that the job was updated
+            socket.emit("user:updated", { email, socketId: socket.id });
+        } else {
+            // Add new mappings
+            emailToSocketIdMap.set(email, socket.id);
+            socketidToEmailMap.set(socket.id, email);
+    
+            // Add user to the queue
+            await userQueue.add({ email, socketId: socket.id });
+    
+            // Notify the client that the user was added
+            socket.emit("user:added", { email, socketId: socket.id });
+        }
     });
+    
 
     // Find a pair
     socket.on("find:pair", async (data) => {
         const { email } = data;
         const jobs = await userQueue.getWaiting(); // Fetch all waiting jobs
-        const pair = jobs.find((job) => job.data.email !== email);
+        const pair = jobs.find((job) => job?.data?.email !== email);
         if (pair) {
-            const currentUser = jobs.find((job) => job.data.email === email);
+            const currentUser = jobs.find((job) => job?.data?.email === email);
             if (currentUser) {
+                const randomPick = Math.random() < 0.5 ? 0 : 1;
                 // Notify both users about their pair
                 const room = generateRandomString()
                 io.to(pair.data.socketId).emit("pair:found", {
                     email: currentUser.data.email,
                     id: currentUser.data.socketId,
-                    room: room
+                    room: room,
+                    num: randomPick==1?0:1,
                 });
                 io.to(currentUser.data.socketId).emit("pair:found", {
                     email: pair.data.email,
                     id: pair.data.socketId,
-                    room: room
+                    room: room,
+                    num: randomPick,
                 });
                 await currentUser.remove();
                 await pair.remove();
                 console.log(`Paired ${currentUser.data.email} with ${pair.data.email}`);
             }
         } else {
-            socket.emit("pair:waiting", { message: "Waiting for a pair..." });
+            socket.emit("pair:waiting", { message: "Waiting for a pair..." ,email});
+            console.log("waiting for a pair",email);
         }
     });
 
     // Room join logic
     socket.on("room:join", (data) => {
-        const { room, email, peerEmail } = data;
+        const { room, email, peerEmail, num ,remoteUser } = data;
+        
         socket.join(room);
         io.to(room).emit("user:joined", {
             message: `${email} and ${peerEmail} have joined room ${room}`,
             participants: [email, peerEmail],
+            num,
+            remoteUser
         });
         socket.emit("room:join:success", {
             room,
             peerEmail,
+            num
         });
     });
 
     // Handle WebRTC signaling events
     socket.on("user:call", ({ to, offer }) => {
+        console.log("user:call", to, offer,socketidToEmailMap.get(socket.id));
         io.to(to).emit("incomming:call", {
             id: socket.id,
             offer,
@@ -98,6 +142,7 @@ io.on("connection", (socket) => {
     });
 
     socket.on("call:accepted", ({ to, ans }) => {
+        console.log("call:accepted", to, ans,socketidToEmailMap.get(socket.id));
         io.to(to).emit("call:accepted", {
             id: socket.id,
             ans,
@@ -121,12 +166,54 @@ io.on("connection", (socket) => {
         });
     });
 
+    socket.on("error", async({email}) => {
+        // Add new mappings
+        emailToSocketIdMap.set(email, socket.id);
+        socketidToEmailMap.set(socket.id, email);
+        // Add user to the queue
+        await userQueue.add({ email, socketId: socket.id });
+        const jobs = await userQueue.getWaiting(); // Fetch all waiting jobs
+        const pair = jobs.find((job) => job.data.email !== email);
+        if (pair) {
+            const currentUser = jobs.find((job) => job.data.email === email);
+            if (currentUser) {
+                const randomPick = Math.random() < 0.5 ? 0 : 1;
+                // Notify both users about their pair
+                const room = generateRandomString()
+                io.to(pair.data.socketId).emit("pair:found", {
+                    email: currentUser.data.email,
+                    id: currentUser.data.socketId,
+                    room: room,
+                    num: randomPick==1?0:1,
+                });
+                io.to(currentUser.data.socketId).emit("pair:found", {
+                    email: pair.data.email,
+                    id: pair.data.socketId,
+                    room: room,
+                    num: randomPick,
+                });
+                await currentUser.remove();
+                await pair.remove();
+                console.log(`Paired ${currentUser.data.email} with ${pair.data.email}`);
+            }
+        } else {
+            socket.emit("pair:waiting", { message: "Waiting for a pair..." });
+        }
+    }); 
+    
+
     // Handle disconnection
-    socket.on("disconnect", () => {
+    socket.on("disconnect", async() => {
         const email = socketidToEmailMap.get(socket.id);
         if (email) {
             emailToSocketIdMap.delete(email);
             socketidToEmailMap.delete(socket.id);
+            const waitingJobs = await userQueue.getWaiting(); // Get all waiting jobs
+            for (const job of waitingJobs) {
+                if (job.data.email === email) { // Match job by email
+                    await job.remove(); // Remove the job
+                }
+            }
         }
     });
 });
