@@ -54,11 +54,9 @@ function Room() {
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     };
-
     useEffect(() => {
         scrollToBottom();
     }, [messages]);
-
     const getCurrentUser = useCallback(async () => {
         const storedToken = localStorage.getItem('token');
         const user = await axios.get("http://localhost:3000/api/v1/users/get", {
@@ -74,11 +72,9 @@ function Room() {
         }
         setUser(user.data.user);
     }, []);
-
     useEffect(() => {
         getCurrentUser();
     }, []);
-
     const handleSendMessage = (e: React.FormEvent) => {
         e.preventDefault();
         if (message.trim()) {
@@ -125,13 +121,11 @@ function Room() {
             socket?.emit("add:queue", user);
         }
     };
-
     interface HandleSkipEvent extends React.MouseEvent<HTMLButtonElement> {}
     const handleSkip = (e: HandleSkipEvent) => {
         e.preventDefault();
         console.log("Skipped to next");
     };
-
     const handleNewPair = useCallback(({ id, email, room, num }: { id: string, email: string, room: string, num: number }) => {
         console.log("step 3 done new pair with remote user", id, email, room, num);
         let existingNum = localStorage.getItem("num");
@@ -144,7 +138,6 @@ function Room() {
         // handleCallUser(1, newRemoteUser);
     }, [socket, user]);
     
-
     const handleAddUser = useCallback(({ email, socketId }: { email: string, socketId: string }) => {
         // setSocketUser({ email, socketId });
         console.log("step 2 done adding user",email,socketId)
@@ -156,6 +149,7 @@ function Room() {
     }, []);
     
     const handleCallUser = useCallback(async (num: number, remoteUser: { id: string; email: string } | null) => {
+        console.log("step 5 done call user", num, remoteUser);
         if (num === 1 && remoteUser) {
             console.log("Calling user...");
             try {
@@ -163,6 +157,7 @@ function Room() {
                     audio: true,
                     video: true,
                 });
+                // create a offer and set in caller local description and send to receiver
                 const offer = await peer.getOffer();
                 socket?.emit("user:call", { to: remoteUser.id, offer });
                 setMyStream(stream);
@@ -174,7 +169,6 @@ function Room() {
                         const canvas = document.createElement("canvas");
                         canvas.width = 640;
                         canvas.height = 480;
-            
                         // Draw something on the canvas
                         const ctx = canvas.getContext("2d");
                         if (ctx) {
@@ -184,10 +178,8 @@ function Room() {
                             ctx.font = "30px Arial";
                             ctx.fillText("Mock Stream", 50, 50);
                         }
-            
                         // Get the video track from the canvas
                         const videoTrack = canvas.captureStream().getVideoTracks()[0];
-            
                         // Create an audio track with silence
                         const audioContext = new AudioContext();
                         const oscillator = audioContext.createOscillator();
@@ -195,7 +187,6 @@ function Room() {
                         oscillator.connect(dst);
                         oscillator.start();
                         const audioTrack = dst.stream.getAudioTracks()[0];
-            
                         // Combine video and audio tracks into a MediaStream
                         return new MediaStream([videoTrack, audioTrack]);
                     };
@@ -211,35 +202,26 @@ function Room() {
             }
         }
     }, [socket]);
-    
-    
-    
     const handleUserJoin = useCallback(({  message, participants,num,remoteUser} : { message: string, participants: string[],num:number,remoteUser:{id:string,email:string} }) => {
         console.log("step 5 done user join", message, participants,num);
+        console.log("num",num)  
         handleCallUser(num,remoteUser);
+    }, [handleCallUser]);
+    useEffect(() => {
+        const peerConnection = peer.getPeer();
+    
+        if (peerConnection) {
+            peerConnection.ontrack = (event) => {
+                console.log("Receiving remote stream:", event.streams[0]);
+                setRemoteStream(event.streams[0]); // Save remote stream for UI
+            };
+        }
     }, []);
-
-    // const handleIncommingCall = useCallback(
-    //     async ({ id, offer, email }: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
-    //         console.log("step 6 done incoming call", id, offer, email);
-    //         setRemoteUser({ id, email });
-    //         const stream = await navigator.mediaDevices.getUserMedia({
-    //             audio: true,
-    //             video: true,
-    //         });
-    //         setMyStream(stream);
-    //         console.log(`Incoming Call`, id, email, offer);
-    //         const ans = await peer.getAnswer(offer);
-    //         socket?.emit("call:accepted", { to: id, ans });
-    //     },
-    //     [socket]
-    // );
-
+    
     const handleIncommingCall = useCallback(
         async ({ id, offer, email }: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
             console.log("step 6 done incoming call", id, offer, email);
             setRemoteUser({ id, email });
-    
             try {
                 if (peer?.getPeer()?.signalingState !== "stable") {
                     console.warn("PeerConnection is not stable. Cannot set remote description.");
@@ -251,8 +233,7 @@ function Room() {
                     const canvas = document.createElement("canvas");
                     canvas.width = 640;
                     canvas.height = 480;
-        
-                    // Draw something on the canvas
+    
                     const ctx = canvas.getContext("2d");
                     if (ctx) {
                         ctx.fillStyle = "green";
@@ -261,114 +242,141 @@ function Room() {
                         ctx.font = "30px Arial";
                         ctx.fillText("Mock Stream", 50, 50);
                     }
-        
-                    // Get the video track from the canvas
+    
                     const videoTrack = canvas.captureStream().getVideoTracks()[0];
-        
-                    // Create an audio track with silence
+    
                     const audioContext = new AudioContext();
                     const oscillator = audioContext.createOscillator();
                     const dst = audioContext.createMediaStreamDestination();
                     oscillator.connect(dst);
                     oscillator.start();
                     const audioTrack = dst.stream.getAudioTracks()[0];
-        
-                    // Combine video and audio tracks into a MediaStream
+    
                     return new MediaStream([videoTrack, audioTrack]);
                 };
-        
-                const mockStream = createMockStream();
-                setMyStream(mockStream);
-        
+    
                 console.log(`Incoming Call`, id, email, offer);
-                // const ans = await peer.getAnswer(offer);
-                 // Set the remote description
-                await peer.getPeer()?.setRemoteDescription(new RTCSessionDescription(offer));
-
-                // Generate an answer SDP and set it locally
                 const ans = await peer.getAnswer(offer);
+                const mockStream = createMockStream();
+                console.log("mockStream", mockStream);
+    
+                setMyStream(mockStream); // This will trigger sendStreams when myStream is set
                 console.log("Generated answer SDP:", ans);
-                console.log("ans in incomming",ans)
+    
                 socket?.emit("call:accepted", { to: id, ans });
-                setIspeer(false)
+                setIspeer(false);
             } catch (error) {
                 console.error("Error handling incoming call:", error);
             }
         },
         [socket]
     );
-    
-    // const sendStreams = useCallback((stream?: MediaStream) => {
-    //     if (!stream) return;
-    //     console.log("Send streams")
-    //     stream.getTracks().forEach(track => {
-    //         peer.getPeer()?.addTrack(track, stream);
-    //     });
-    // }, []);
-    const sendStreams = useCallback(
-        (stream?: MediaStream) => {
-            if (!stream) {
-                console.log("No stream available")
-                return
-            };
-            console.log("Send streams");
-            stream.getTracks().forEach((track) => {
-                peer.getPeer()?.addTrack(track, stream);
-            });
-        },
-        [peer]
-    );
-    const handleCallAccepted = useCallback(
-        async({ id, ans, email }: { id: string; ans: RTCSessionDescriptionInit; email: string }) => {
-            console.log("step 7 done call accepted", id, ans, email);
 
+    const sendStreams = useCallback(() => {
+        if (!myStream) {
+            console.warn("myStream is null. Cannot send tracks.");
+            return;
+        }
+    
+        const peerConnection = peer.getPeer();
+        if (!peerConnection) {
+            console.warn("PeerConnection is not available.");
+            return;
+        }
+    
+        for (const track of myStream.getTracks()) {
+            // Check if the track is already added
+            const senders = peerConnection.getSenders();
+            const trackAlreadyAdded = senders.some(sender => sender.track === track);
+    
+            if (!trackAlreadyAdded) {
+                peerConnection.addTrack(track, myStream);
+            } else {
+                console.warn(`Track already added: ${track.kind}`);
+            }
+        }
+    }, [myStream]);
+    
+    
+    const handleCallAccepted = useCallback(
+        async ({ id, ans, email }: { id: string; ans: RTCSessionDescriptionInit; email: string }) => {
+            console.log("Step 7: Call accepted", id, ans, email);
+    
             try {
-                // Ensure the peer connection is ready to accept the local description
-                if (peer.getPeer()?.signalingState !== "have-local-offer") {
-                    console.warn("PeerConnection is not in 'have-local-offer' state. Cannot set local description.");
+                const signalingState = peer.getPeer()?.signalingState;
+                console.log("Current signaling state:", signalingState);
+    
+                if (signalingState !== "have-local-offer") {
+                    console.warn(
+                        "Cannot set local description. Expected signaling state 'have-local-offer', got:",
+                        signalingState
+                    );
                     return;
                 }
-
-                // Set the remote answer as the local description
-                await peer.getPeer()?.setRemoteDescription(new RTCSessionDescription(ans));
-
-                console.log("Call accepted and remote description set:", id, email);
-
+    
+                // Set the remote description
+                await peer.setLocalDescription(new RTCSessionDescription(ans));
+    
+                console.log("Call accepted and remote description set successfully:", id, email);
+                console.log("Local Description:", peer.getPeer()?.localDescription);
+                console.log("Remote Description:", peer.getPeer()?.remoteDescription);
+                negoFn()
                 setIspeer(false);
-                sendStreams(myStream || undefined);
-                getTracks()
+                // getTracks();
             } catch (error) {
                 console.error("Error handling call accepted:", error);
             }
         },
-        [sendStreams,myStream]
+        [sendStreams, myStream]
     );
     
     const handleNegoNeeded = useCallback(async () => {
         console.log("step 88 done negotiation needed");
-        // if(!waiting){
+    
+        // Ensure peer connection is valid and get offer
         const offer = await peer.getOffer();
         console.log("Offer", offer);
+    
+        // Emit the negotiation needed event
         socket?.emit("peer:negotiation:needed", { offer, to: remoteUser?.id });
-        getTracks()
-        // }
     }, [remoteUser, socket]);
-
-    useEffect(() => {
+    
+    const negoFn = useCallback(async () => {
         const peerConnection = peer.getPeer();
-        console.log("p",peerConnection)
-        getTracks()
-        if (peerConnection && peerConnection?.localDescription) {
-            console.log("step 8 done negotiation neededd");
-            peerConnection.addEventListener("negotiationneeded", handleNegoNeeded);
+    
+        console.log("peerConnection", peerConnection);
+    
+        // Ensure peerConnection exists and has localDescription
+        if (peerConnection && peerConnection.localDescription) {
+            console.log("step 8 done negotiation needed");
+    
+            // Add the 'negotiationneeded' event listener
+            peerConnection.addEventListener("negotiationneeded", ()=>handleNegoNeeded());
+            handleNegoNeeded()
+        } else {
+            console.log("peerConnection or localDescription not ready yet");
         }
+    
+        // Cleanup: Remove the event listener when no longer needed
         return () => {
             const peerConnection = peer.getPeer();
-            if (peerConnection && peerConnection?.localDescription) {
-                peerConnection.removeEventListener("negotiationneeded", handleNegoNeeded);
+            if (peerConnection && peerConnection.localDescription) {
+                console.log("Removing negotiationneeded listener");
+                peerConnection.removeEventListener("negotiationneeded", ()=>handleNegoNeeded());
             }
         };
     }, [handleNegoNeeded]);
+    
+    useEffect(() => {
+        // Run the negotiation function on mount
+        const cleanupPromise = negoFn();
+    
+        // Cleanup the event listener when the component unmounts or dependencies change
+        return () => {
+            cleanupPromise.then(cleanup => cleanup());
+        };
+    }, [negoFn]);
+    
 
     const handleNegoNeedIncomming = useCallback(
         async ({ id, offer, email }: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
@@ -376,8 +384,10 @@ function Room() {
             const ans = await peer.getAnswer(offer);
             console.log(email)
             socket?.emit("peer:negotiation:done", { to: id, ans });
+            console.log("my stream",myStream)
+            sendStreams()
         },
-        [socket]
+        [socket,myStream]
     );
 
     const handlePairWaiting = useCallback(({email}:{email:string}) => {
@@ -392,48 +402,72 @@ function Room() {
     const handleNegoNeedFinal = useCallback(async ({ ans }: { ans: RTCSessionDescriptionInit }) => {
         console.log("step 10 done negotiation final");
         await peer.setLocalDescription(ans);
+        socket?.emit("peer:negotiation:final:done", { to: remoteUser?.id });
         sendStreams();
         setIsPlaying(true);
-    }, []);
+    }, [ sendStreams, remoteUser]);
     const getTracks = useCallback(() => {
         const peerConnection = peer.getPeer();
-        console.log("pp",peerConnection)
-        if (peerConnection?.connectionState=="new"&&peerConnection?.
-            currentLocalDescription &&peerConnection?.
-            currentRemoteDescription
-            
-            ) {
-        peerConnection.addEventListener("track", async (ev: RTCTrackEvent) => {
-            const remoteStream: readonly MediaStream[] = ev.streams;
-            console.log("GOT TRACKS!!",remoteStream);
-            setRemoteStream(remoteStream[0] || null);
-        });
+        if (peerConnection) {
+            console.log("PeerConnection found:", peerConnection);
+
+            // peerConnection.onconnectionstatechange = () => {
+            //     console.log("Connection state changed:", peerConnection.connectionState);
+            // };
+
+            // peerConnection.onsignalingstatechange = () => {
+            //     console.log("Signaling state changed:", peerConnection.signalingState);
+            // };
+
+            // Use addEventListener for the "track" event
+            peerConnection.addEventListener("track", (ev: RTCTrackEvent) => {
+                const [remoteStream] = ev.streams; // Destructure the first stream from ev.streams array
+                console.log("Received remote stream via track event:", remoteStream);
+                if (remoteStream) {
+                    setRemoteStream(remoteStream); // Update state with the remote stream
+                }
+            });
         }
-    },[])
+        else {
+            console.warn("PeerConnection not available.");
+        }
+    }, [peer]);
+    
     useEffect(() => {
         getTracks()
     }, [getTracks]);
+
+    
+
+    const handleNegoFinalDone = useCallback(() => {
+        console.log("step 12 done negotiation final done");
+        setIsPlaying(true);
+    }, []);
 
     useEffect(() => {
         socket?.on("pair:found", handleNewPair);
         socket?.on("pair:waiting", handlePairWaiting);
         socket?.on("user:added", handleAddUser);
-        socket?.on("room:join:success", handleRoomJoin);
-        socket?.on("user:joined", handleUserJoin);
+        socket?.on("room:join:success", handleUserJoin);
+        socket?.on("user:joined", handleRoomJoin);
         socket?.on("incomming:call", handleIncommingCall);
         socket?.on("call:accepted", handleCallAccepted);
         socket?.on("peer:negotiation:needed", handleNegoNeedIncomming);
         socket?.on("peer:negotiation:final", handleNegoNeedFinal);
+        socket?.on("peer:negotiation:final:done", handleNegoFinalDone);
+        // socket?.on("call:accepted:urs", handleUrCallAccepted);
         return () => {
             socket?.off("pair:found", handleNewPair);
             socket?.off("pair:waiting", handlePairWaiting);
             socket?.off("user:added", handleAddUser);
-            socket?.off("room:join:success", handleRoomJoin);
-            socket?.off("user:joined", handleUserJoin);
+            socket?.off("room:join:success",handleUserJoin );
+            socket?.off("user:joined",handleRoomJoin);
             socket?.off("incomming:call", handleIncommingCall);
             socket?.off("call:accepted", handleCallAccepted);
             socket?.off("peer:negotiation:needed", handleNegoNeedIncomming);
             socket?.off("peer:negotiation:final", handleNegoNeedFinal);
+            socket?.off("peer:negotiation:final:done", handleNegoFinalDone);
+            // socket?.off("call:accepted:urs", handleUrCallAccepted);
         };
     }, [socket, handleNewPair, handleAddUser, setWaiting, handleRoomJoin, handleUserJoin,handlePairWaiting]);
     return (
@@ -447,15 +481,19 @@ function Room() {
                             Remote User
                         </div>
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-                            {remoteStream && !waiting ? (
-                            <ReactPlayer
-                            playing={isPlaying}
-                            url={remoteStream}
-                            width="100%"
-                            height="100%"
-                            />
+                            {remoteStream ? (
+                                <ReactPlayer
+                                playing={isPlaying}
+                                url={remoteStream}
+                                width="100%"
+                                height="100%"
+                                />
                             ) : (
+                                <>
                                 <VideoIcon className="h-40 w-40 text-zinc-700" />
+                                <h1>{waiting}</h1>
+                                <h1>{remoteStream ? "Stream available" : "No stream"}</h1>
+                                </>
                             )}
                         </div>
                     </div>
@@ -496,16 +534,18 @@ function Room() {
                             You
                         </div>
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-                            {myStream && !waiting ? (
-                        <ReactPlayer
-                        playing
-                        muted
-                        url={myStream}
-                        width="100%"
-                        height="100%"
-                        />
+                            {myStream  ? (
+                                <ReactPlayer
+                                playing
+                                muted
+                                url={myStream}
+                                width="100%"
+                                height="100%"
+                                />
                             ) : (
+                                <>
                                 <VideoIcon className="h-40 w-40 text-zinc-700" />
+                                </>
                             )}
                         </div>
                     </div>

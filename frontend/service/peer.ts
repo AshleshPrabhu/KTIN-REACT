@@ -86,10 +86,10 @@ class PeerService {
     async setLocalDescription(answer: RTCSessionDescriptionInit): Promise<void> {
         if (this.peer) {
             try {
-                if (this.peer.signalingState !== "stable") {
-                    console.warn("PeerConnection is not in a stable state. Resetting...");
-                    this.initializePeer();
-                }
+                // if (this.peer.signalingState !== "stable") {
+                //     console.warn("PeerConnection is not in a stable state. Resetting...");
+                //     this.initializePeer();
+                // }
 
                 console.log("Setting remote description with answer:", answer);
                 await this.peer.setRemoteDescription(new RTCSessionDescription(answer));

@@ -116,18 +116,19 @@ io.on("connection", (socket) => {
     // Room join logic
     socket.on("room:join", (data) => {
         const { room, email, peerEmail, num ,remoteUser } = data;
-        
+        console.log("in room join",room,email,peerEmail,num,remoteUser);
         socket.join(room);
-        io.to(room).emit("user:joined", {
+        socket.emit("room:join:success", {
             message: `${email} and ${peerEmail} have joined room ${room}`,
             participants: [email, peerEmail],
             num,
             remoteUser
         });
-        socket.emit("room:join:success", {
-            room,
-            peerEmail,
-            num
+        io.to(room).emit("user:joined", {
+            message: `${email} and ${peerEmail} have joined room ${room}`,
+            participants: [email, peerEmail],
+            num,
+            remoteUser
         });
     });
 
@@ -148,6 +149,9 @@ io.on("connection", (socket) => {
             ans,
             email: socketidToEmailMap.get(socket.id),
         });
+        io.to(socket.id).emit("call:accepted:urs", {
+            id: socket.id,
+        });
     });
 
     socket.on("peer:negotiation:needed", ({ to, offer }) => {
@@ -165,6 +169,13 @@ io.on("connection", (socket) => {
             email: socketidToEmailMap.get(socket.id),
         });
     });
+
+    socket.on("peer:negotiation:final:done", ({ to }) => {
+        io.to(to).emit("peer:negotiation:final:done", {
+            id: socket.id,
+            email: socketidToEmailMap.get(socket.id),
+        });
+    })
 
     socket.on("error", async({email}) => {
         // Add new mappings
