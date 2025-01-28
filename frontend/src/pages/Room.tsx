@@ -432,11 +432,58 @@ function Room() {
             console.warn("PeerConnection not available.");
         }
     }, [peer]);
+    useEffect(() => {
+        console.log("Remote Stream:", remoteStream);
+        if (remoteStream) {
+            remoteStream.getTracks().forEach((track) =>
+                console.log(`Track kind: ${track.kind}, enabled: ${track.enabled}`)
+            );
+        }
+    }, [remoteStream]);
     
     useEffect(() => {
         getTracks()
     }, [getTracks]);
 
+    useEffect(() => {
+        if (myStream) {
+            console.log("My Stream Details:");
+            console.log("ID:", myStream.id);
+            console.log("Active:", myStream.active);
+            console.log("Tracks:");
+            myStream.getTracks().forEach((track) => {
+                console.log(`Track Kind: ${track.kind}`);
+                console.log(`Track ID: ${track.id}`);
+                console.log(`Track Enabled: ${track.enabled}`);
+                console.log(`Track Muted: ${track.muted}`);
+                console.log(`Track ReadyState: ${track.readyState}`);
+                console.log(`Settings:`, track.getSettings());
+                console.log(`Capabilities:`, track.getCapabilities());
+            });
+        } else {
+            console.log("No My Stream available.");
+        }
+    }, [myStream]);
+    
+    useEffect(() => {
+        if (remoteStream) {
+            console.log("Remote Stream Details:");
+            console.log("ID:", remoteStream.id);
+            console.log("Active:", remoteStream.active);
+            console.log("Tracks:");
+            remoteStream.getTracks().forEach((track) => {
+                console.log(`Track Kind: ${track.kind}`);
+                console.log(`Track ID: ${track.id}`);
+                console.log(`Track Enabled: ${track.enabled}`);
+                console.log(`Track Muted: ${track.muted}`);
+                console.log(`Track ReadyState: ${track.readyState}`);
+                console.log(`Settings:`, track.getSettings());
+                console.log(`Capabilities:`, track.getCapabilities());
+            });
+        } else {
+            console.log("No Remote Stream available.");
+        }
+    }, [remoteStream]);
     
 
     const handleNegoFinalDone = useCallback(() => {
@@ -482,9 +529,17 @@ function Room() {
                         </div>
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
                             {remoteStream ? (
-                                <ReactPlayer
-                                playing={isPlaying}
-                                url={remoteStream}
+                                <video
+                                ref={(video) => {
+                                    if (video) {
+                                        video.srcObject = remoteStream; // Assign the MediaStream directly
+                                        video.play().catch((err) =>
+                                            console.error("Error playing video:", err)
+                                        );
+                                    }
+                                }}
+                                autoPlay
+                                muted={false}
                                 width="100%"
                                 height="100%"
                                 />
@@ -535,10 +590,17 @@ function Room() {
                         </div>
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
                             {myStream  ? (
-                                <ReactPlayer
-                                playing
-                                muted
-                                url={myStream}
+                                <video
+                                ref={(video) => {
+                                    if (video) {
+                                        video.srcObject = myStream; // Assign the MediaStream directly
+                                        video.play().catch((err) =>
+                                            console.error("Error playing video:", err)
+                                        );
+                                    }
+                                }}
+                                muted={false}
+                                autoPlay
                                 width="100%"
                                 height="100%"
                                 />
