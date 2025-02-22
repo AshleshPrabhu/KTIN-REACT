@@ -37,28 +37,77 @@
 
 // import { RTCPeerConnection } from 'wrtc'; // Importing RTCPeerConnection
 
-
 class PeerService {
     private peer: RTCPeerConnection | null = null;
+    private icecandidates: Set<string> | null = null;
 
     constructor() {
+        
+
         if (typeof window !== "undefined") {
             this.initializePeer();
         }
+
+        
     }
 
     private initializePeer(): void {
         if (this.peer) {
-            this.peer.close(); // Close the existing peer connection
+            this.peer.close();
         }
 
         this.peer = new RTCPeerConnection({
             iceServers: [
                 {
-                    urls: ["stun:stun.l.google.com:19302"], // Public STUN server
+                    urls: [
+                        "stun:stun.l.google.com:19302",
+                        "stun:global.stun.twilio.com:3478",
+                    ],
                 },
             ],
         });
+        this.icecandidates = new Set(); // Store unique ICE candidates
+
+        this.peer.onicecandidate = (event) => {
+            if (event.candidate) {
+                const candidateStr = JSON.stringify(event.candidate);
+
+                // Prevent duplicate candidates
+                if (this.icecandidates && !this.icecandidates.has(candidateStr)) {
+                    this.icecandidates.add(candidateStr);
+                    console.log("New ICE candidate:", event.candidate);
+                } else {
+                    console.log("Duplicate ICE candidate ignored.");
+                }
+            }
+        };
+
+        this.peer.ontrack = (event) => {
+            console.log("New track received:", event.streams);
+        };
+
+        // // 📌 Emit ICE candidates when generated
+        // this.peer.addEventListener("icecandidate", (event) => {
+        //     if (event.candidate) {
+        //         console.log("Generated ICE candidate:", event.candidate);
+        //         this.socket.emit("ice-candidate", event.candidate);
+        //     }
+        // });
+
+        this.peer.oniceconnectionstatechange = () => {
+            console.log("ICE Connection State:", this.peer?.iceConnectionState);
+        };
+    }
+
+    async addIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
+        if (this.peer) {
+            try {
+                console.log("Adding received ICE candidate:", candidate);
+                await this.peer.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch (error) {
+                console.error("Error adding received ICE candidate:", error);
+            }
+        }
     }
 
     async getAnswer(offer: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit | undefined> {
@@ -68,13 +117,10 @@ class PeerService {
                     console.warn("PeerConnection is not in a stable state. Resetting...");
                     this.initializePeer();
                 }
-
                 console.log("Setting remote description with offer:", offer);
                 await this.peer.setRemoteDescription(new RTCSessionDescription(offer));
-
                 const answer = await this.peer.createAnswer();
                 console.log("Answer created:", answer);
-
                 await this.peer.setLocalDescription(answer);
                 return this.peer.localDescription ?? undefined;
             } catch (error) {
@@ -86,11 +132,6 @@ class PeerService {
     async setLocalDescription(answer: RTCSessionDescriptionInit): Promise<void> {
         if (this.peer) {
             try {
-                // if (this.peer.signalingState !== "stable") {
-                //     console.warn("PeerConnection is not in a stable state. Resetting...");
-                //     this.initializePeer();
-                // }
-
                 console.log("Setting remote description with answer:", answer);
                 await this.peer.setRemoteDescription(new RTCSessionDescription(answer));
             } catch (error) {
@@ -117,6 +158,7 @@ class PeerService {
 }
 
 export default new PeerService();
+
 
 
 

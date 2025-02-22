@@ -6,8 +6,8 @@ import Queue from "bull";
 dotenv.config({ path: './.env' });
 
 // Create a queue for handling users
-const userQueue = new Queue("user-queue", process.env.REDIS_URL);
-
+// const userQueue = new Queue("user-queue", process.env.REDIS_URL);
+const userQueue = []
 // Maps for managing users
 const emailToSocketIdMap = new Map();
 const socketidToEmailMap = new Map();
@@ -37,12 +37,14 @@ io.on("connection", (socket) => {
     });
 
     // Add to queue
-    socket.on("add:queue", async (data) => {
+    socket.on("add:queue", async (data) => { 
         const { email } = data;
+        console.log("Addqueue", email);
     
         // Check if the email already exists in the maps
         if (emailToSocketIdMap.has(email)) {
             const existingSocketId = emailToSocketIdMap.get(email);
+            console.log("a");
     
             // Remove old mappings
             emailToSocketIdMap.delete(email);
@@ -52,13 +54,16 @@ io.on("connection", (socket) => {
             io.to(existingSocketId).emit("user:removed", { email });
         }
     
-        // Check if the email already exists in the queue
-        const existingJobs = await userQueue.getJobs(["waiting", "active", "delayed", "paused"]);
-        const existingJob = existingJobs.find(job => job?.data?.email === email);
+        console.log("b");
     
-        if (existingJob) {
+        // Check if the email already exists in the queue
+        const existingJobIndex = userQueue.findIndex(job => job.email === email);
+    
+        if (existingJobIndex !== -1) {
+            console.log("c");
+    
             // Update job data if it already exists
-            await existingJob.update({ email, socketId: socket.id });
+            userQueue[existingJobIndex] = { email, socketId: socket.id };
     
             // Update the mappings
             emailToSocketIdMap.set(email, socket.id);
@@ -67,12 +72,14 @@ io.on("connection", (socket) => {
             // Notify the client that the job was updated
             socket.emit("user:updated", { email, socketId: socket.id });
         } else {
+            console.log("d");
+    
             // Add new mappings
             emailToSocketIdMap.set(email, socket.id);
             socketidToEmailMap.set(socket.id, email);
     
             // Add user to the queue
-            await userQueue.add({ email, socketId: socket.id });
+            userQueue.push({ email, socketId: socket.id });
     
             // Notify the client that the user was added
             socket.emit("user:added", { email, socketId: socket.id });
@@ -82,40 +89,59 @@ io.on("connection", (socket) => {
 
     // Find a pair
     socket.on("find:pair", async (data) => {
-        const { email } = data;
-        const jobs = await userQueue.getWaiting(); // Fetch all waiting jobs
-        const pair = jobs.find((job) => job?.data?.email !== email);
-        if (pair) {
-            const currentUser = jobs.find((job) => job?.data?.email === email);
-            if (currentUser) {
+        try {
+            const { email } = data;
+            console.log("Find pair request received for:", email);
+    
+            // Find a waiting pair (someone already in the queue but not the current user)
+            const pairIndex = userQueue.findIndex((job) => job.email !== email);
+            const currentUserIndex = userQueue.findIndex((job) => job.email === email);
+    
+            if (pairIndex !== -1 && currentUserIndex !== -1) {
+                const pair = userQueue[pairIndex];
+                const currentUser = userQueue[currentUserIndex];
+    
                 const randomPick = Math.random() < 0.5 ? 0 : 1;
+                const room = generateRandomString();
+    
                 // Notify both users about their pair
-                const room = generateRandomString()
-                io.to(pair.data.socketId).emit("pair:found", {
-                    email: currentUser.data.email,
-                    id: currentUser.data.socketId,
-                    room: room,
-                    num: randomPick==1?0:1,
+                io.to(pair.socketId).emit("pair:found", {
+                    email: currentUser.email,
+                    id: currentUser.socketId,
+                    room,
+                    num: randomPick === 1 ? 0 : 1,
                 });
-                io.to(currentUser.data.socketId).emit("pair:found", {
-                    email: pair.data.email,
-                    id: pair.data.socketId,
-                    room: room,
+    
+                io.to(currentUser.socketId).emit("pair:found", {
+                    email: pair.email,
+                    id: pair.socketId,
+                    room,
                     num: randomPick,
                 });
-                await currentUser.remove();
-                await pair.remove();
-                console.log(`Paired ${currentUser.data.email} with ${pair.data.email}`);
+    
+                // Remove both users from the queue after pairing
+                userQueue.splice(currentUserIndex, 1); // Remove current user first
+                userQueue.splice(pairIndex > currentUserIndex ? pairIndex - 1 : pairIndex, 1); // Adjust index if needed
+    
+                console.log(`Paired ${currentUser.email} with ${pair.email}`);
+            } else {
+                // Add user to queue if no pair found
+                if (currentUserIndex === -1) {
+                    userQueue.push({ email, socketId: socket.id });
+                    console.log(`Added ${email} to waiting queue.`);
+                }
+                socket.emit("pair:waiting", { message: "Waiting for a pair...", email });
             }
-        } else {
-            socket.emit("pair:waiting", { message: "Waiting for a pair..." ,email});
-            console.log("waiting for a pair",email);
+        } catch (error) {
+            console.error("Error in find:pair event:", error);
+            socket.emit("pair:error", { error: "Internal server error." });
         }
     });
 
     // Room join logic
     socket.on("room:join", (data) => {
         const { room, email, peerEmail, num ,remoteUser } = data;
+        console.log("room join",room,email,peerEmail,num,remoteUser);
         console.log("in room join",room,email,peerEmail,num,remoteUser);
         socket.join(room);
         socket.emit("room:join:success", {
@@ -176,6 +202,32 @@ io.on("connection", (socket) => {
             email: socketidToEmailMap.get(socket.id),
         });
     })
+
+    socket.on("typing",({room})=>{
+        io.to(room).emit("typing")
+    })
+
+    socket.on("notTyping",({room})=>{
+        io.to(room).emit("notTyping")
+    })
+
+    socket.on("message:send", ({ to, message }) => {
+        io.to(to).emit("message:receive", {
+            id: socket.id,
+            message,
+            email: socketidToEmailMap.get(socket.id),
+        }); 
+    })
+
+    // socket.on("ice-candidate", (candidate) => {
+    //     console.log("Forwarding ICE candidate:", candidate);
+    //     socket.broadcast.emit("ice-candidate", candidate);
+    // });
+    socket.on("ice-candidate", ({ candidate, to }) => {
+        console.log(`Forwarding ICE candidate to ${to}:`, candidate);
+        socket.to(to).emit("ice-candidate", { candidate });
+    });
+    
 
     socket.on("error", async({email}) => {
         // Add new mappings
