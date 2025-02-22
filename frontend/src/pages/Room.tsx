@@ -8,6 +8,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 // import ReactPlayer from 'react-player';
 import { useLocation, useNavigate } from "react-router-dom";
+// import debounce from "lodash.debounce";
 
 type Message = {
     text: string;
@@ -24,7 +25,6 @@ interface User {
 function Room() {
     const location = useLocation();
     const { token } = location.state || {};
-    const videoRef = useRef<HTMLVideoElement>(null);
     useEffect(() => {
         if (token) {
             localStorage.setItem('token', token);
@@ -40,6 +40,7 @@ function Room() {
     const [waiting, setWaiting] = useState(true);
     const navigate = useNavigate()
     const [typing, setTyping] = useState(false)
+    const [isTyping, setIsTyping] = useState(false);
     const [messages, setMessages] = useState<Message[]>([
         { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
         { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
@@ -76,38 +77,33 @@ function Room() {
     useEffect(() => {
         getCurrentUser();
     }, []);
-    const handleSendMessage = (e: React.FormEvent) => {
+    const handleSendMessage = useCallback((e: React.FormEvent) => {
         e.preventDefault();
         if (message.trim()) {
-            const userMessage: Message = {
-                text: message,
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                sender: 'user'
-            };
-            setMessages(prev => [...prev, userMessage]);
+            setMessages((prevMessages) => [
+                ...prevMessages,
+                { text: message, time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), sender: 'user' },
+            ]);
             setMessage("");
-
-            setTimeout(() => {
-                const responses = [
-                    "That's interesting!",
-                    "Could you explain more?",
-                    "I see what you mean",
-                    "Let me think about that",
-                    "Sounds good to me"
-                ];
-                const randomResponse = responses[Math.floor(Math.random() * responses.length)];
-                const remoteMessage: Message = {
-                    text: randomResponse,
-                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                    sender: 'remote'
-                };
-                setMessages(prev => [...prev, remoteMessage]);
-            }, 1000);
+            socket?.emit("message:send", { text: message, to: remoteUser?.id });
         }
-    };
+    },[message, remoteUser, socket]);
+
+    const handleRecieveMessage = useCallback(({message}:{message:Message}) => {
+        console.log("recieved message", message)
+        setMessages((prevMessages) => [
+            ...prevMessages,
+            { text: message.text, time: message.time, sender: 'remote' },
+        ]);
+    },[messages]);
+
     useEffect(() => {
         console.log("User updated:", user);
     }, [user]);
+    useEffect(()=>{
+        console.log("isstart",isStart)  
+    },[isStart])
+
 
     interface HandleStartStopEvent extends React.MouseEvent<HTMLButtonElement> {}
     const handleStartStop = (e: HandleStartStopEvent) => {
@@ -119,9 +115,17 @@ function Room() {
             return;
         }
         if (isStart) {
+            setMessages([
+                { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+                { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+                { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+                { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+            ]);
+            setRemoteUser(null);
             socket?.emit("user:disconnect", user);
             setIsStart(false);
         } else {
+            setMessages([]);
             socket?.emit("add:queue", user);
         }
     };
@@ -322,6 +326,7 @@ function Room() {
                 console.log("Generated answer SDP:", ans);
                 console.log("rr6666",remoteUser)
                 console.log("p",peerConnection)
+                setIsStart(true)
                 peerConnection?.addEventListener("icecandidate", (event) => {
                     if (event.candidate) {
                         console.log("Sending ICE candidate:", event.candidate);
@@ -428,8 +433,10 @@ function Room() {
                 console.log("Call accepted and remote description set successfully:", id, email);
                 console.log("Local Description:", peer.getPeer()?.localDescription);
                 console.log("Remote Description:", peer.getPeer()?.remoteDescription);
+                setIsStart(true)
                 negoFn()
                 setIspeer(false);
+
                 // getTracks();
             } catch (error) {
                 console.error("Error handling call accepted:", error);
@@ -560,16 +567,17 @@ function Room() {
             console.warn("PeerConnection not available.");
             return;
         }
-    
+        
         console.log("PeerConnection found:", peerConnection);
-    
+        
         // Avoid multiple event listeners
         if (!peerConnection.ontrack) {
             peerConnection.ontrack = (ev: RTCTrackEvent) => {
                 const [remoteStream] = ev.streams;
                 console.log("Received remote stream:", remoteStream);
-    
+                
                 if (remoteStream) {
+                    setIsStart(true)
                     remoteStream.getTracks().forEach(track => {
                         console.log(`Remote Track received: ${track.kind}, enabled: ${track.enabled}`);
                         if (track.kind === "video") {
@@ -703,7 +711,31 @@ function Room() {
             console.warn("Remote description not set yet. Delaying ICE candidate.");
         }
     }, [socket]);
-    
+
+    const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        setMessage(e.target.value);
+        if(!isTyping){
+            setIsTyping(true);
+            socket?.emit("typing", { to: remoteUser?.id });
+            console.log("Typing event sent");
+        }
+    },[isTyping]);
+    // ✅ Stop typing ONLY when input loses focus
+    const handleInputBlur = useCallback(() => {
+        if (isTyping) {
+            setIsTyping(false);
+            socket?.emit("stopTyping", { to: remoteUser?.id });
+            console.log("Stop typing event sent");
+        }
+    },[isTyping, remoteUser, socket]);
+    useEffect(() => {
+        return () => {
+            if (isTyping) {
+                socket?.emit("stopTyping", { to: remoteUser?.id });
+                console.log("Cleanup: Stop typing event sent");
+            }
+        };
+    }, [isTyping, remoteUser]);
 
     useEffect(() => {
         socket?.on("pair:found", handleNewPair);
@@ -729,6 +761,9 @@ function Room() {
                 console.error("Error adding ICE candidate:", error);
             }
         });
+        socket?.on("typing",()=>setTyping(true))
+        socket?.on("stopTyping",()=>setTyping(false))
+        socket?.on("message:receive", handleRecieveMessage);
         
         // socket?.on("call:accepted:urs", handleUrCallAccepted);
         return () => {
@@ -755,7 +790,9 @@ function Room() {
                     console.error("Error adding ICE candidate:", error);
                 }
             });
-             
+            socket?.off("typing",()=>setTyping(true))
+            socket?.off("stopTyping",()=>setTyping(false))
+            socket?.off("message:receive", handleRecieveMessage);
             // socket?.off("call:accepted:urs", handleUrCallAccepted);
         };
     }, [socket, handleNewPair, handleAddUser, setWaiting, handleRoomJoin, handleUserJoin,handlePairWaiting]);
@@ -877,7 +914,7 @@ function Room() {
                             <div
                             className={`p-3 rounded-lg max-w-[80%] break-words ${
                                 msg.sender === 'user'
-                                ? 'bg-[#00E8FF] text-white rounded-tr-none'
+                                ? '  text-white rounded-tr-none'
                                 : 'bg-zinc-800 text-white rounded-tl-none'
                             }`}
                             >
@@ -889,16 +926,27 @@ function Room() {
                                 <div ref={messagesEndRef} />
                             </div>
                         </div>
+                        {typing && (
+                            <div className="bg-[#E6F8F1] p-4 px-7 rounded-[20px] rounded-bl-[2px] inline-block">
+                                <div className="flex items-center h-[17px] space-x-1">
+                                    <span className="dot animate-typing delay-[200ms]"></span>
+                                    <span className="dot animate-typing delay-[300ms]"></span>
+                                    <span className="dot animate-typing delay-[400ms]"></span>
+                                </div>
+                            </div>
+                        )}
                         <form onSubmit={handleSendMessage} className="p-4 border-t border-zinc-800">
                             <div className="flex space-x-2">
-                        <Input
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        placeholder="Type a message..."
-                        className={`bg-zinc-800 border-zinc-700 text-white ${!isStart?"cursor-not-allowed":""}`}
-                        disabled={!isStart}
-                        />
-                        <Button type="submit" className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-6 ${!isStart?"cursor-not-allowed":""}`} disabled={!isStart}>
+                                <Input
+                                value={message}
+                                onChange={handleInputChange}
+                                placeholder="Type a message..."
+                                className={`bg-zinc-800 border-zinc-700 text-white ${!isStart?"cursor-not-allowed":""}`}
+                                onBlur={handleInputBlur}
+                                onFocus={()=>setIsTyping(true)}
+                                disabled={!isStart}
+                                />
+                                <Button type="submit" className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-6 ${!isStart?"cursor-not-allowed":""}`} disabled={!isStart}>
                                     Send
                                 </Button>
                             </div>

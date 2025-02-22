@@ -203,19 +203,17 @@ io.on("connection", (socket) => {
         });
     })
 
-    socket.on("typing",({room})=>{
-        io.to(room).emit("typing")
+    socket.on("typing",({to})=>{
+        io.to(to).emit("typing")
     })
 
-    socket.on("notTyping",({room})=>{
-        io.to(room).emit("notTyping")
+    socket.on("notTyping",({to})=>{
+        io.to(to).emit("notTyping")
     })
 
     socket.on("message:send", ({ to, message }) => {
         io.to(to).emit("message:receive", {
-            id: socket.id,
-            message,
-            email: socketidToEmailMap.get(socket.id),
+            message
         }); 
     })
 
