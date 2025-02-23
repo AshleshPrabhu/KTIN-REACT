@@ -37,10 +37,7 @@ function Room() {
     const [ispeer, setIspeer] = useState(true)
     const [message, setMessage] = useState("");
     const [remoteUser, setRemoteUser] = useState<{ id: string, email: string } | null>(null);
-    const [waiting, setWaiting] = useState(true);
     const navigate = useNavigate()
-    const [typing, setTyping] = useState(false)
-    const [isTyping, setIsTyping] = useState(false);
     const [messages, setMessages] = useState<Message[]>([
         { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
         { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
@@ -79,15 +76,21 @@ function Room() {
     }, []);
     const handleSendMessage = useCallback((e: React.FormEvent) => {
         e.preventDefault();
+
+        console.log("message", messages)
         if (message.trim()) {
+            console.log("send",message)
+            const obj: Message = { text: message, time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), sender: 'user' }
             setMessages((prevMessages) => [
                 ...prevMessages,
-                { text: message, time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), sender: 'user' },
+                obj,
             ]);
             setMessage("");
-            socket?.emit("message:send", { text: message, to: remoteUser?.id });
+            socket?.emit("message:send", { message: obj, to: remoteUser?.id });
+        }else{
+            toast.error("Please enter a message");
         }
-    },[message, remoteUser, socket]);
+    },[message, remoteUser, socket,messages]);
 
     const handleRecieveMessage = useCallback(({message}:{message:Message}) => {
         console.log("recieved message", message)
@@ -107,33 +110,66 @@ function Room() {
 
     interface HandleStartStopEvent extends React.MouseEvent<HTMLButtonElement> {}
     const handleStartStop = (e: HandleStartStopEvent) => {
-        console.log("aaaaaa")
-        console.log("iss",isStart)
-        e.preventDefault();
-        if (!user) {
-            console.error("User is undefined. Cannot proceed with start/stop action.");
-            return;
-        }
-        if (isStart) {
-            setMessages([
-                { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
-                { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
-                { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
-                { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
-            ]);
-            setRemoteUser(null);
-            socket?.emit("user:disconnect", user);
-            setIsStart(false);
-        } else {
-            setMessages([]);
-            socket?.emit("add:queue", user);
+        try {
+            console.log("aaaaaa")
+            console.log("iss",isStart)
+            e.preventDefault();
+            if (!user) {
+                console.error("User is undefined. Cannot proceed with start/stop action.");
+                return;
+            }
+            if (isStart) {
+                peer.disconnect()
+                setMessages([
+                    { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+                    { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+                    { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+                    { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+                ]);
+                setRemoteUser(null);
+                setRemoteStream(null)
+                setIsStart(false)
+                setIsPlaying(false)
+                setIspeer(true)
+                socket?.emit("disconnect:call", user);
+                setIsStart(false);
+    
+            } else {
+                setMessages([]);
+                socket?.emit("add:queue", user);
+            }
+        } catch (error) {
+            toast.error("something went wrong please try again")
         }
     };
     interface HandleSkipEvent extends React.MouseEvent<HTMLButtonElement> {}
-    const handleSkip = (e: HandleSkipEvent) => {
+
+    
+    const handleSkip = useCallback((e: HandleSkipEvent) => {
         e.preventDefault();
+        localStorage.removeItem("num")
         console.log("Skipped to next");
-    };
+        socket?.emit("skip",{to:remoteUser?.id})
+    },[remoteUser])
+
+    const handleSkipFn=()=>{
+        peer.disconnect()
+        setMyStream(null)
+        setRemoteStream(null)
+        setRemoteUser(null)
+        setIsStart(false)   
+        setIsPlaying(false)
+        setIspeer(true)
+        setMessages([
+            { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+            { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+            { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+            { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+        ]);
+        socket?.emit("find:pair",{email:user?.email})
+    }
+
+
     const handleNewPair = useCallback(({ id, email, room, num }: { id: string, email: string, room: string, num: number }) => {
         console.log("step 3 done new pair with remote user", id, email, room, num);
         let existingNum = localStorage.getItem("num");
@@ -233,9 +269,13 @@ function Room() {
         }
     }, [socket,remoteUser]);
     const handleUserJoin = useCallback(({  message, participants,num,remoteUser} : { message: string, participants: string[],num:number,remoteUser:{id:string,email:string} }) => {
-        console.log("step 5 done user join", message, participants,num);
-        console.log("num",num)  
-        handleCallUser(num,remoteUser);
+        try {
+            console.log("step 5 done user join", message, participants,num);
+            console.log("num",num)  
+            handleCallUser(num,remoteUser);
+        } catch (error) {
+            socket?.emit("error")
+        }
     }, [handleCallUser]);
     useEffect(() => {
         const peerConnection = peer.getPeer();
@@ -440,6 +480,7 @@ function Room() {
                 // getTracks();
             } catch (error) {
                 console.error("Error handling call accepted:", error);
+                socket?.emit("error");
             }
         },
         [sendStreams, myStream]
@@ -714,28 +755,41 @@ function Room() {
 
     const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         setMessage(e.target.value);
-        if(!isTyping){
-            setIsTyping(true);
-            socket?.emit("typing", { to: remoteUser?.id });
-            console.log("Typing event sent");
-        }
-    },[isTyping]);
-    // ✅ Stop typing ONLY when input loses focus
-    const handleInputBlur = useCallback(() => {
-        if (isTyping) {
-            setIsTyping(false);
-            socket?.emit("stopTyping", { to: remoteUser?.id });
-            console.log("Stop typing event sent");
-        }
-    },[isTyping, remoteUser, socket]);
-    useEffect(() => {
-        return () => {
-            if (isTyping) {
-                socket?.emit("stopTyping", { to: remoteUser?.id });
-                console.log("Cleanup: Stop typing event sent");
-            }
-        };
-    }, [isTyping, remoteUser]);
+    },[]);
+
+    const handleError = useCallback(()=>{
+        peer.disconnect()
+        setMyStream(null)
+        setRemoteStream(null)
+        setRemoteUser(null)
+        setIsStart(false)   
+        setIsPlaying(false)
+        setIspeer(true)
+        setMessages([
+            { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+            { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+            { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+            { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+        ]);
+        socket?.emit("find:pair", {email: user?.email})
+    },[socket,user])
+
+    const handleDisconnect = ()=>{
+        toast.success("Stopped the call")
+        peer.disconnect()
+        setMyStream(null)
+        setRemoteStream(null)
+        setRemoteUser(null)
+        setIsStart(false)   
+        setIsPlaying(false)
+        setIspeer(true)
+        setMessages([
+            { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+            { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+            { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+            { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+        ]);
+    }
 
     useEffect(() => {
         socket?.on("pair:found", handleNewPair);
@@ -761,10 +815,10 @@ function Room() {
                 console.error("Error adding ICE candidate:", error);
             }
         });
-        socket?.on("typing",()=>setTyping(true))
-        socket?.on("stopTyping",()=>setTyping(false))
         socket?.on("message:receive", handleRecieveMessage);
-        
+        socket?.on("skip",handleSkipFn)
+        socket?.on("error",handleError)
+        socket?.on("disconnect:call", handleDisconnect)
         // socket?.on("call:accepted:urs", handleUrCallAccepted);
         return () => {
             socket?.off("pair:found", handleNewPair);
@@ -790,12 +844,13 @@ function Room() {
                     console.error("Error adding ICE candidate:", error);
                 }
             });
-            socket?.off("typing",()=>setTyping(true))
-            socket?.off("stopTyping",()=>setTyping(false))
             socket?.off("message:receive", handleRecieveMessage);
+            socket?.off("skip", handleSkipFn)
+            socket?.off("error",handleError)
+            socket?.off("disconnect:call", handleDisconnect)
             // socket?.off("call:accepted:urs", handleUrCallAccepted);
         };
-    }, [socket, handleNewPair, handleAddUser, setWaiting, handleRoomJoin, handleUserJoin,handlePairWaiting]);
+    }, [socket, handleNewPair, handleAddUser, handleRoomJoin, handleUserJoin,handlePairWaiting]);
     return (
         <div className="h-screen bg-gradient-to-b from-black to-zinc-900">
             <div className="h-screen max-w-7xl mx-auto grid grid-cols-2 gap-4 p-4">
@@ -808,23 +863,6 @@ function Room() {
                         </div>
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
                         {remoteStream ? (
-                            // <video
-                            //     ref={(video) => {
-                            //         if (video) {
-                            //             if (video.srcObject !== remoteStream) {
-                            //                 console.log("Attaching remote stream to video element...");
-                            //                 video.srcObject = remoteStream;
-                            //                 video.play().catch((err) =>
-                            //                     console.error("Error playing video:", err)
-                            //                 );
-                            //             }
-                            //         }
-                            //     }}
-                            //     autoPlay
-                            //     muted={false}
-                            //     width="100%"
-                            //     height="100%"
-                            // />
                             <video
                                 ref={remoteVideoRef}
                                 autoPlay
@@ -835,7 +873,6 @@ function Room() {
                             ) : (
                                 <>
                                     <VideoIcon className="h-40 w-40 text-zinc-700" />
-                                    <h1>{waiting}</h1>
                                     <h1>{remoteStream ? "Stream available" : "No stream"}</h1>
                                 </>
                             )}
@@ -926,15 +963,6 @@ function Room() {
                                 <div ref={messagesEndRef} />
                             </div>
                         </div>
-                        {typing && (
-                            <div className="bg-[#E6F8F1] p-4 px-7 rounded-[20px] rounded-bl-[2px] inline-block">
-                                <div className="flex items-center h-[17px] space-x-1">
-                                    <span className="dot animate-typing delay-[200ms]"></span>
-                                    <span className="dot animate-typing delay-[300ms]"></span>
-                                    <span className="dot animate-typing delay-[400ms]"></span>
-                                </div>
-                            </div>
-                        )}
                         <form onSubmit={handleSendMessage} className="p-4 border-t border-zinc-800">
                             <div className="flex space-x-2">
                                 <Input
@@ -942,8 +970,6 @@ function Room() {
                                 onChange={handleInputChange}
                                 placeholder="Type a message..."
                                 className={`bg-zinc-800 border-zinc-700 text-white ${!isStart?"cursor-not-allowed":""}`}
-                                onBlur={handleInputBlur}
-                                onFocus={()=>setIsTyping(true)}
                                 disabled={!isStart}
                                 />
                                 <Button type="submit" className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-6 ${!isStart?"cursor-not-allowed":""}`} disabled={!isStart}>

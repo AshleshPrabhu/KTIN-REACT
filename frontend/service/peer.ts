@@ -42,19 +42,13 @@ class PeerService {
     private icecandidates: Set<string> | null = null;
 
     constructor() {
-        
-
         if (typeof window !== "undefined") {
             this.initializePeer();
         }
-
-        
     }
 
     private initializePeer(): void {
-        if (this.peer) {
-            this.peer.close();
-        }
+        this.disconnect(); // Ensure previous connection is closed before initializing a new one
 
         this.peer = new RTCPeerConnection({
             iceServers: [
@@ -66,6 +60,7 @@ class PeerService {
                 },
             ],
         });
+
         this.icecandidates = new Set(); // Store unique ICE candidates
 
         this.peer.onicecandidate = (event) => {
@@ -86,17 +81,26 @@ class PeerService {
             console.log("New track received:", event.streams);
         };
 
-        // // 📌 Emit ICE candidates when generated
-        // this.peer.addEventListener("icecandidate", (event) => {
-        //     if (event.candidate) {
-        //         console.log("Generated ICE candidate:", event.candidate);
-        //         this.socket.emit("ice-candidate", event.candidate);
-        //     }
-        // });
-
         this.peer.oniceconnectionstatechange = () => {
             console.log("ICE Connection State:", this.peer?.iceConnectionState);
         };
+    }
+
+    public disconnect(): void {
+        if (this.peer) {
+            console.log("Disconnecting current WebRTC connection...");
+
+            this.peer.onicecandidate = null;
+            this.peer.ontrack = null;
+            this.peer.oniceconnectionstatechange = null;
+
+            this.peer.close();
+            this.peer = null;
+        }
+
+        if (this.icecandidates) {
+            this.icecandidates.clear();
+        }
     }
 
     async addIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
@@ -158,6 +162,7 @@ class PeerService {
 }
 
 export default new PeerService();
+
 
 
 
