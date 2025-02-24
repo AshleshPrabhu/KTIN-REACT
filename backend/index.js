@@ -2,12 +2,11 @@ import dotenv from 'dotenv';
 import http from 'http';
 import { app } from './src/app.js';
 import { Server } from "socket.io";
-import Queue from "bull";
 dotenv.config({ path: './.env' });
 
 // Create a queue for handling users
-// const userQueue = new Queue("user-queue", process.env.REDIS_URL);
 const userQueue = []
+
 // Maps for managing users
 const emailToSocketIdMap = new Map();
 const socketidToEmailMap = new Map();
@@ -20,6 +19,7 @@ const io = new Server(server, {
     },
 });
 
+// generate random room name string
 function generateRandomString(length = 15) {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+[]{}|;:,.<>?';
     let result = '';
@@ -32,57 +32,81 @@ function generateRandomString(length = 15) {
 
 io.on("connection", (socket) => {
     console.log(`Socket Connected: ${socket.id}`);
+
+    // socket error
     socket.on("error", (err) => {
-        console.error(`Socket Error: ${err.message}`);
+        try {
+            console.error(`Socket Error: ${err.message}`);
+            const email = socketidToEmailMap.get(socket.id);
+            if (email) {
+                emailToSocketIdMap.delete(email);
+                socketidToEmailMap.delete(socket.id);
+            }
+            userQueue.splice(userQueue.findIndex(job => job.socketId === socket.id), 1);
+        } catch (error) {
+            console.log("error occured")
+        }
+    });
+
+    // socket disconnect
+    socket.on("disconnect", () => {
+        try {
+            console.log(`Socket Disconnected: ${socket.id}`);
+            const email = socketidToEmailMap.get(socket.id);
+            if (email) {
+                emailToSocketIdMap.delete(email);
+                socketidToEmailMap.delete(socket.id);
+            }
+            userQueue.splice(userQueue.findIndex(job => job.socketId === socket.id), 1);
+        } catch (error) {
+            console.log("error occured during disconnection")
+        }
     });
 
     // Add to queue
     socket.on("add:queue", async (data) => { 
-        const { email } = data;
-        console.log("Addqueue", email);
-    
-        // Check if the email already exists in the maps
-        if (emailToSocketIdMap.has(email)) {
-            const existingSocketId = emailToSocketIdMap.get(email);
-            console.log("a");
-    
-            // Remove old mappings
-            emailToSocketIdMap.delete(email);
-            socketidToEmailMap.delete(existingSocketId);
-    
-            // Notify the previous socket (optional)
-            io.to(existingSocketId).emit("user:removed", { email });
-        }
-    
-        console.log("b");
-    
-        // Check if the email already exists in the queue
-        const existingJobIndex = userQueue.findIndex(job => job.email === email);
-    
-        if (existingJobIndex !== -1) {
-            console.log("c");
-    
-            // Update job data if it already exists
-            userQueue[existingJobIndex] = { email, socketId: socket.id };
-    
-            // Update the mappings
-            emailToSocketIdMap.set(email, socket.id);
-            socketidToEmailMap.set(socket.id, email);
-    
-            // Notify the client that the job was updated
-            socket.emit("user:updated", { email, socketId: socket.id });
-        } else {
-            console.log("d");
-    
-            // Add new mappings
-            emailToSocketIdMap.set(email, socket.id);
-            socketidToEmailMap.set(socket.id, email);
-    
-            // Add user to the queue
-            userQueue.push({ email, socketId: socket.id });
-    
-            // Notify the client that the user was added
-            socket.emit("user:added", { email, socketId: socket.id });
+        try {
+            const { email } = data;
+        
+            // Check if the email already exists in the maps
+            if (emailToSocketIdMap.has(email)) {
+                const existingSocketId = emailToSocketIdMap.get(email);
+
+                // Remove old mappings
+                emailToSocketIdMap.delete(email);
+                socketidToEmailMap.delete(existingSocketId);
+        
+                // Notify the previous socket (optional)
+                io.to(existingSocketId).emit("user:removed", { email });
+            }
+        
+            // Check if the email already exists in the queue
+            const existingJobIndex = userQueue.findIndex(job => job.email === email);
+        
+            if (existingJobIndex !== -1) {
+        
+                // Update job data if it already exists
+                userQueue[existingJobIndex] = { email, socketId: socket.id };
+        
+                // Update the mappings
+                emailToSocketIdMap.set(email, socket.id);
+                socketidToEmailMap.set(socket.id, email);
+        
+                // Notify the client that the job was updated
+                socket.emit("user:updated", { email, socketId: socket.id });
+            } else {
+                // Add new mappings
+                emailToSocketIdMap.set(email, socket.id);
+                socketidToEmailMap.set(socket.id, email);
+        
+                // Add user to the queue
+                userQueue.push({ email, socketId: socket.id });
+        
+                // Notify the client that the user was added
+                socket.emit("user:added", { email, socketId: socket.id });
+            }
+        } catch (error) {
+            console.log("add queue error in backend",error)
         }
     });
     
@@ -140,118 +164,171 @@ io.on("connection", (socket) => {
 
     // Room join logic
     socket.on("room:join", (data) => {
-        const { room, email, peerEmail, num ,remoteUser } = data;
-        console.log("room join",room,email,peerEmail,num,remoteUser);
-        console.log("in room join",room,email,peerEmail,num,remoteUser);
-        socket.join(room);
-        socket.emit("room:join:success", {
-            message: `${email} and ${peerEmail} have joined room ${room}`,
-            participants: [email, peerEmail],
-            num,
-            remoteUser
-        });
-        io.to(room).emit("user:joined", {
-            message: `${email} and ${peerEmail} have joined room ${room}`,
-            participants: [email, peerEmail],
-            num,
-            remoteUser
-        });
+        try {
+            const { room, email, peerEmail, num ,remoteUser } = data;
+            socket.join(room);
+            socket.emit("room:join:success", {
+                message: `${email} and ${peerEmail} have joined room ${room}`,
+                participants: [email, peerEmail],
+                num,
+                remoteUser
+            });
+            io.to(room).emit("user:joined", {
+                message: `${email} and ${peerEmail} have joined room ${room}`,
+                participants: [email, peerEmail],
+                num,
+                remoteUser
+            });
+        } catch (error) {
+            console.log("room join error", error);
+        }
     });
 
     // Handle WebRTC signaling events
+
+    // call from caller
     socket.on("user:call", ({ to, offer }) => {
-        console.log("user:call", to, offer,socketidToEmailMap.get(socket.id));
-        io.to(to).emit("incomming:call", {
-            id: socket.id,
-            offer,
-            email: socketidToEmailMap.get(socket.id),
-        });
+        try {
+            io.to(to).emit("incomming:call", {
+                id: socket.id,
+                offer,
+                email: socketidToEmailMap.get(socket.id),
+            });
+        } catch (error) {
+            console.log("user call error in backend",error)
+        }
     });
 
+
+    // call accept
     socket.on("call:accepted", ({ to, ans }) => {
-        console.log("call:accepted", to, ans,socketidToEmailMap.get(socket.id));
-        io.to(to).emit("call:accepted", {
-            id: socket.id,
-            ans,
-            email: socketidToEmailMap.get(socket.id),
-        });
-        io.to(socket.id).emit("call:accepted:urs", {
-            id: socket.id,
-        });
+        try {
+            io.to(to).emit("call:accepted", {
+                id: socket.id,
+                ans,
+                email: socketidToEmailMap.get(socket.id),
+            });
+            io.to(socket.id).emit("call:accepted:urs", {
+                id: socket.id,
+            });
+        } catch (error) {
+            console.log("call accept error in backend",error)
+        }
     });
 
+
+    // start of negotiation
     socket.on("peer:negotiation:needed", ({ to, offer }) => {
-        io.to(to).emit("peer:negotiation:needed", {
-            id: socket.id,
-            offer,
-            email: socketidToEmailMap.get(socket.id),
-        });
+        try {
+            io.to(to).emit("peer:negotiation:needed", {
+                id: socket.id,
+                offer,
+                email: socketidToEmailMap.get(socket.id),
+            });
+        } catch (error) {
+            console.log("peer negotiation error in backend", error)
+        }
     });
 
+    // negotiation completed
     socket.on("peer:negotiation:done", ({ to, ans }) => {
-        io.to(to).emit("peer:negotiation:final", {
-            id: socket.id,
-            ans,
-            email: socketidToEmailMap.get(socket.id),
-        });
+        try {
+            io.to(to).emit("peer:negotiation:final", {
+                id: socket.id,
+                ans,
+                email: socketidToEmailMap.get(socket.id),
+            });
+        } catch (error) {
+            console.log("peer nego done error in backend",error)
+        }
     });
 
+    // final negotiation 
     socket.on("peer:negotiation:final:done", ({ to }) => {
-        io.to(to).emit("peer:negotiation:final:done", {
-            id: socket.id,
-            email: socketidToEmailMap.get(socket.id),
-        });
+        try {
+            io.to(to).emit("peer:negotiation:final:done", {
+                id: socket.id,
+                email: socketidToEmailMap.get(socket.id),
+            });
+        } catch (error) {
+            console.log("peer nego final error in backend ",error)
+        }
     })
 
     socket.on("typing",({to})=>{
-        io.to(to).emit("typing")
+        if(to){
+            io.to(to).emit("typing")
+        }else{
+            // handle error
+        }
     })
 
     socket.on("notTyping",({to})=>{
-        io.to(to).emit("notTyping")
+        if(to){
+            io.to(to).emit("notTyping")
+        }else{
+            // handle error
+        }
     })
 
     socket.on("message:send", ({ to, message }) => {
-        io.to(to).emit("message:receive", {
-            message
-        }); 
+        try {
+            io.to(to).emit("message:receive", {
+                message
+            }); 
+        } catch (error) {
+            console.log("send message error in backend",error)
+        }
     })
 
-    // socket.on("ice-candidate", (candidate) => {
-    //     console.log("Forwarding ICE candidate:", candidate);
-    //     socket.broadcast.emit("ice-candidate", candidate);
-    // });
+    // handle ice candidate
     socket.on("ice-candidate", ({ candidate, to }) => {
-        console.log(`Forwarding ICE candidate to ${to}:`, candidate);
-        socket.to(to).emit("ice-candidate", { candidate });
+        try {
+            socket.to(to).emit("ice-candidate", { candidate });
+        } catch (error) {
+            console.log("ice candidate error in backend",error)
+        }
     });
 
+    // skip call
     socket.on("skip",({to})=>{
         socket.emit("skip")
-        io.to(to).emit("skip")
+        if(to){
+            io.to(to).emit("skip")
+        }else{
+            //handle error
+        }
     })
     
-
-    socket.on("error", async({to}) => {
-        socket.emit("error")
-        io.to(to).emit("error")
+    // error during call
+    socket.on("error:call", async({to}) => {
+        socket.emit("error:call")
+        if(to){
+            io.to(to).emit("error:call")
+        }else{
+            //handle error
+        }
     }); 
     
 
     // Handle disconnection
     socket.on("disconnect:call", async({user,remote}) => {
-        const userEmail = socketidToEmailMap.get(user);
-        const remoteEmail = socketidToEmailMap.get(remote);
-        if (userEmail && remoteEmail) {
-            console.log(`Removing pair ${userEmail} and ${remoteEmail} from queue`);
-            emailToSocketIdMap.delete(userEmail);
-            emailToSocketIdMap.delete(remoteEmail);
-            socketidToEmailMap.delete(user);
-            socketidToEmailMap.delete(remote);
-            await userQueue.remove({ email: userEmail });
-            await userQueue.remove({ email: remoteEmail });
-            socket?.emit("disconnect:call")
-            io.to(remote).emit("disconnect:call")
+        try {
+            const userEmail = socketidToEmailMap.get(user);
+            const remoteEmail = socketidToEmailMap.get(remote);
+            if (userEmail && remoteEmail) {
+                console.log(`Removing pair ${userEmail} and ${remoteEmail} from queue`);
+                emailToSocketIdMap.delete(userEmail);
+                emailToSocketIdMap.delete(remoteEmail);
+                socketidToEmailMap.delete(user);
+                socketidToEmailMap.delete(remote);
+                await userQueue.remove({ email: userEmail });
+                await userQueue.remove({ email: remoteEmail });
+                socket?.emit("disconnect:call")
+                io.to(remote).emit("disconnect:call")
+            }
+        } catch (error) {
+            console.log("disconnect call error in backend", error)
         }
     });
 });

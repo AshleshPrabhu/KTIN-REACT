@@ -120,6 +120,7 @@ function Room() {
             }
             if (isStart) {
                 peer.disconnect()
+                localStorage.removeItem("num")
                 setMessages([
                     { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
                     { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
@@ -274,7 +275,7 @@ function Room() {
             console.log("num",num)  
             handleCallUser(num,remoteUser);
         } catch (error) {
-            socket?.emit("error")
+            socket?.emit("error:call")
         }
     }, [handleCallUser]);
     useEffect(() => {
@@ -480,7 +481,7 @@ function Room() {
                 // getTracks();
             } catch (error) {
                 console.error("Error handling call accepted:", error);
-                socket?.emit("error");
+                socket?.emit("error:call");
             }
         },
         [sendStreams, myStream]
@@ -759,6 +760,7 @@ function Room() {
 
     const handleError = useCallback(()=>{
         peer.disconnect()
+        localStorage.removeItem("num")
         setMyStream(null)
         setRemoteStream(null)
         setRemoteUser(null)
@@ -777,6 +779,7 @@ function Room() {
     const handleDisconnect = ()=>{
         toast.success("Stopped the call")
         peer.disconnect()
+        localStorage.removeItem("num")
         setMyStream(null)
         setRemoteStream(null)
         setRemoteUser(null)
@@ -802,7 +805,7 @@ function Room() {
         socket?.on("peer:negotiation:needed", handleNegoNeedIncomming);
         socket?.on("peer:negotiation:final", handleNegoNeedFinal);
         socket?.on("peer:negotiation:final:done", handleNegoFinalDone);
-        socket?.on("ice:candidate", handleIceCandidate)
+        socket?.on("ice:candidate", handleIceCandidate);
         socket?.on("ice-candidate", async ({ candidate }) => {
             try {
                 console.log("Received ICE candidate:", candidate);
@@ -816,41 +819,46 @@ function Room() {
             }
         });
         socket?.on("message:receive", handleRecieveMessage);
-        socket?.on("skip",handleSkipFn)
-        socket?.on("error",handleError)
-        socket?.on("disconnect:call", handleDisconnect)
-        // socket?.on("call:accepted:urs", handleUrCallAccepted);
+        socket?.on("skip", handleSkipFn);
+        socket?.on("error:call", handleError);
+        socket?.on("disconnect:call", handleDisconnect);
+    
         return () => {
             socket?.off("pair:found", handleNewPair);
             socket?.off("pair:waiting", handlePairWaiting);
             socket?.off("user:added", handleAddUser);
-            socket?.off("room:join:success",handleUserJoin );
-            socket?.off("user:joined",handleRoomJoin);
+            socket?.off("room:join:success", handleUserJoin);
+            socket?.off("user:joined", handleRoomJoin);
             socket?.off("incomming:call", handleIncommingCall);
             socket?.off("call:accepted", handleCallAccepted);
             socket?.off("peer:negotiation:needed", handleNegoNeedIncomming);
             socket?.off("peer:negotiation:final", handleNegoNeedFinal);
             socket?.off("peer:negotiation:final:done", handleNegoFinalDone);
-            socket?.off("ice:candidate", handleIceCandidate);  
-            socket?.off("ice-candidate", async ({ candidate }) => {
-                try {
-                    console.log("Received ICE candidate:", candidate);
-                    const peerConnection = peer.getPeer();
-                    if (peerConnection) {
-                        await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-                        console.log("Added ICE candidate.");
-                    }
-                } catch (error) {
-                    console.error("Error adding ICE candidate:", error);
-                }
-            });
+            socket?.off("ice:candidate", handleIceCandidate);
+            socket?.off("ice-candidate");
             socket?.off("message:receive", handleRecieveMessage);
-            socket?.off("skip", handleSkipFn)
-            socket?.off("error",handleError)
-            socket?.off("disconnect:call", handleDisconnect)
-            // socket?.off("call:accepted:urs", handleUrCallAccepted);
+            socket?.off("skip", handleSkipFn);
+            socket?.off("error:call", handleError);
+            socket?.off("disconnect:call", handleDisconnect);
         };
-    }, [socket, handleNewPair, handleAddUser, handleRoomJoin, handleUserJoin,handlePairWaiting]);
+    }, [
+        socket,
+        handleNewPair,
+        handlePairWaiting,
+        handleAddUser,
+        handleUserJoin,
+        handleRoomJoin,
+        handleIncommingCall,
+        handleCallAccepted,
+        handleNegoNeedIncomming,
+        handleNegoNeedFinal,
+        handleNegoFinalDone,
+        handleIceCandidate,
+        handleRecieveMessage,
+        handleSkipFn,
+        handleError,
+        handleDisconnect,
+    ]);
     return (
         <div className="h-screen bg-gradient-to-b from-black to-zinc-900">
             <div className="h-screen max-w-7xl mx-auto grid grid-cols-2 gap-4 p-4">
