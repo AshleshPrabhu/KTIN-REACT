@@ -66,7 +66,7 @@ io.on("connection", (socket) => {
     // Add to queue
     socket.on("add:queue", async (data) => { 
         try {
-            const { email } = data;
+            const { email,nflag } = data;
         
             // Check if the email already exists in the maps
             if (emailToSocketIdMap.has(email)) {
@@ -103,7 +103,7 @@ io.on("connection", (socket) => {
                 userQueue.push({ email, socketId: socket.id });
         
                 // Notify the client that the user was added
-                socket.emit("user:added", { email, socketId: socket.id });
+                socket.emit("user:added", { email, socketId: socket.id ,nflag});
             }
         } catch (error) {
             console.log("add queue error in backend",error)
@@ -114,46 +114,51 @@ io.on("connection", (socket) => {
     // Find a pair
     socket.on("find:pair", async (data) => {
         try {
-            const { email } = data;
+            const { email,nflag } = data;
             console.log("Find pair request received for:", email);
+            console.log("Current Queue:", userQueue);
+    
+            // Check if the user is already paired (not in queue)
+            const currentUserIndex = userQueue.findIndex((job) => job.email === email);
+            if (currentUserIndex === -1) {
+                console.log(`${email} is already paired or not in the queue.`);
+                return; // Ignore duplicate requests from already paired users
+            }
     
             // Find a waiting pair (someone already in the queue but not the current user)
             const pairIndex = userQueue.findIndex((job) => job.email !== email);
-            const currentUserIndex = userQueue.findIndex((job) => job.email === email);
     
-            if (pairIndex !== -1 && currentUserIndex !== -1) {
+            if (pairIndex !== -1) {
+                // Pair found
                 const pair = userQueue[pairIndex];
-                const currentUser = userQueue[currentUserIndex];
-    
-                const randomPick = Math.random() < 0.5 ? 0 : 1;
                 const room = generateRandomString();
+                const randomPick = Math.random() < 0.5 ? 0 : 1;
+    
+                // Remove both users from the queue
+                userQueue.splice(currentUserIndex, 1); // Remove current user first
+                userQueue.splice(pairIndex > currentUserIndex ? pairIndex - 1 : pairIndex, 1); // Adjust index
     
                 // Notify both users about their pair
                 io.to(pair.socketId).emit("pair:found", {
-                    email: currentUser.email,
-                    id: currentUser.socketId,
+                    email,
+                    id: socket.id,
                     room,
                     num: randomPick === 1 ? 0 : 1,
+                    nflag
                 });
     
-                io.to(currentUser.socketId).emit("pair:found", {
+                io.to(socket.id).emit("pair:found", {
                     email: pair.email,
                     id: pair.socketId,
                     room,
                     num: randomPick,
+                    nflag
                 });
     
-                // Remove both users from the queue after pairing
-                userQueue.splice(currentUserIndex, 1); // Remove current user first
-                userQueue.splice(pairIndex > currentUserIndex ? pairIndex - 1 : pairIndex, 1); // Adjust index if needed
-    
-                console.log(`Paired ${currentUser.email} with ${pair.email}`);
+                console.log(`Paired ${email} with ${pair.email}`);
             } else {
-                // Add user to queue if no pair found
-                if (currentUserIndex === -1) {
-                    userQueue.push({ email, socketId: socket.id });
-                    console.log(`Added ${email} to waiting queue.`);
-                }
+                // No pair found, keep the user in the queue
+                console.log(`No pair found for ${email}, keeping in queue.`);
                 socket.emit("pair:waiting", { message: "Waiting for a pair...", email });
             }
         } catch (error) {
@@ -161,23 +166,28 @@ io.on("connection", (socket) => {
             socket.emit("pair:error", { error: "Internal server error." });
         }
     });
+    
 
     // Room join logic
     socket.on("room:join", (data) => {
         try {
-            const { room, email, peerEmail, num ,remoteUser } = data;
+            const { room, email, peerEmail, num ,remoteUser,nflag } = data;
             socket.join(room);
             socket.emit("room:join:success", {
                 message: `${email} and ${peerEmail} have joined room ${room}`,
                 participants: [email, peerEmail],
                 num,
-                remoteUser
+                remoteUser,
+                nflag,
+                room
             });
             io.to(room).emit("user:joined", {
                 message: `${email} and ${peerEmail} have joined room ${room}`,
                 participants: [email, peerEmail],
                 num,
-                remoteUser
+                remoteUser,
+                nflag,
+                room
             });
         } catch (error) {
             console.log("room join error", error);
@@ -187,12 +197,13 @@ io.on("connection", (socket) => {
     // Handle WebRTC signaling events
 
     // call from caller
-    socket.on("user:call", ({ to, offer }) => {
+    socket.on("user:call", ({ to, offer,nflag }) => {
         try {
             io.to(to).emit("incomming:call", {
                 id: socket.id,
                 offer,
                 email: socketidToEmailMap.get(socket.id),
+                nflag
             });
         } catch (error) {
             console.log("user call error in backend",error)
@@ -201,12 +212,13 @@ io.on("connection", (socket) => {
 
 
     // call accept
-    socket.on("call:accepted", ({ to, ans }) => {
+    socket.on("call:accepted", ({ to, ans,nflag }) => {
         try {
             io.to(to).emit("call:accepted", {
                 id: socket.id,
                 ans,
                 email: socketidToEmailMap.get(socket.id),
+                nflag
             });
             io.to(socket.id).emit("call:accepted:urs", {
                 id: socket.id,
@@ -291,13 +303,30 @@ io.on("connection", (socket) => {
     });
 
     // skip call
-    socket.on("skip",({to})=>{
-        socket.emit("skip")
-        if(to){
-            io.to(to).emit("skip")
-        }else{
-            //handle error
+    socket.on("skip",({to,room})=>{
+        console.log("skip call",to)
+        const userEmail = socketidToEmailMap.get(socket.id);
+        const remoteEmail = socketidToEmailMap.get(to);
+        // find current user in queue
+        const currentUserIndex = userQueue.findIndex((job) => job.email === userEmail);
+        // find remote user in queue
+        const remoteUserIndex = userQueue.findIndex((job) => job.email === remoteEmail);
+        // if both are not there
+        if (currentUserIndex === -1 && remoteUserIndex === -1) {
+            // add both to queue
+            
+            // userQueue.push({ email: userEmail, socketId: socket.id });
+            // userQueue.push({ email: remoteEmail, socketId: to });
+            socket.emit("skip",{nflag:true,room})
+            if(to){
+                io.to(to).emit("skip",{nflag:true,room})
+            }else{
+                //handle error
+            }
         }
+    })
+    socket.on("leave:room",({room})=>{
+        socket.leave(room)
     })
     
     // error during call
