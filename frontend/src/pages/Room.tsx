@@ -133,11 +133,11 @@ function Room() {
                 setIsStart(false)
                 setIsPlaying(false)
                 setIspeer(true)
-                setIsStart(false);
+                // setIsStart(false);
                 peer.disconnect()
-                setTimeout(() => {
-                    socket?.emit("disconnect:call", user);
-                }, 1000);
+                // setTimeout(() => {
+                socket?.emit("disconnect:call", {user:user.id,remote:remoteUser?.id,room:localStorage.getItem("room")});
+                // }, 1000);
     
             } else {
                 setMessages([]);
@@ -166,6 +166,7 @@ function Room() {
         localStorage.removeItem("num")
         const skip = localStorage.getItem("skip")
         if(skip==="false"){
+            console.log("skip fn")
             socket?.emit("leave:room",{room})
             localStorage.removeItem("room")
             localStorage.setItem("skip","true")
@@ -175,6 +176,9 @@ function Room() {
             setIsStart(false)   
             setIsPlaying(false)
             setIspeer(true)
+            if (videoRef.current) {
+                videoRef.current.srcObject = null;
+            }
             setMessages([
                 { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
                 { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
@@ -187,11 +191,11 @@ function Room() {
             peer.init()
             console.log("peer",peer.getPeer())
 
-            setTimeout(() => {
-                // socket?.emit("find:pair",{email:user?.email,nflag})
-                socket?.emit("add:queue",{...user,nflag:true})
+            // setTimeout(() => {
+            //     // socket?.emit("find:pair",{email:user?.email,nflag})
+            socket?.emit("add:queue",{...user,nflag:true})
 
-            }, 1000);
+            // }, 1000);
         }
     }
 
@@ -240,6 +244,7 @@ function Room() {
                         console.log("Setting remote stream for caller:", incomingStream);
                         setRemoteStream(incomingStream);
                         setIsStart(true);
+                        setIsPlaying(true);
                         
                         // Update video element
                         if (videoRef.current) {
@@ -276,6 +281,7 @@ function Room() {
                 // Create offer, set local description, and send to receiver
                 const offer = await peer.getOffer();
                 setMyStream(stream);
+                setMessages([])
                 socket?.emit("user:call", { to: remoteUser.id, offer,nflag });
                 setIspeer(false);
             }   catch (error) {
@@ -458,6 +464,8 @@ function Room() {
                 // const mockStream = createMockStream();
                 setMyStream(mockStream);
                 setIsStart(true)
+                setIsPlaying(true)
+                setMessages([])
                 peerConnection?.addEventListener("icecandidate", (event) => {
                     if (event.candidate) {
                         // console.log("Sending ICE candidate:", event.candidate);
@@ -891,6 +899,7 @@ function Room() {
             localStorage.setItem("stop","true")
             peer.disconnect()
             toast.success("Stopped the call")
+            console.log("disconnect fn")
             const room = localStorage.getItem("room")
             socket?.emit("leave:room",{room})
             localStorage.removeItem("num")
