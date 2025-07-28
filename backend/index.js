@@ -344,19 +344,25 @@ io.on("connection", (socket) => {
     socket.on("disconnect:call", async({user,remote,room}) => {
         try {
             // remove the user from list but ig we should keep the remote user and make him continue
-            const userEmail = socketidToEmailMap.get(user);
-            const remoteEmail = socketidToEmailMap.get(remote);
-            if (userEmail && remoteEmail) {
-                console.log(`Removing pair ${userEmail} and ${remoteEmail} from queue`);
-                emailToSocketIdMap.delete(userEmail);
+            // const userEmail = socketidToEmailMap.get(user);
+            // const remoteEmail = socketidToEmailMap.get(remote);
+            // console.log("diconnect:call",userEmail,remoteEmail)
+            // if (userEmail && remoteEmail) {
+                // console.log(`Removing pair ${userEmail} and ${remoteEmail} from queue`);
+                // emailToSocketIdMap.delete(userEmail);
                 // emailToSocketIdMap.delete(remoteEmail);
-                socketidToEmailMap.delete(user);
+                // socketidToEmailMap.delete(user);
                 // socketidToEmailMap.delete(remote);
-                await userQueue.remove({ email: userEmail });
+                console.log(user,remote,room,"yo")
+                // await userQueue.remove({ email: user });
+                const index = userQueue.findIndex(u => u.email === user);
+                if (index !== -1) {
+                    userQueue.splice(index, 1);
+                }
                 // await userQueue.remove({ email: remoteEmail });
                 socket?.emit("disconnect:call")
                 io.to(remote).emit("skip",{nflag:true,room})
-            }
+            // }
         } catch (error) {
             console.log("disconnect call error in backend", error)
         }

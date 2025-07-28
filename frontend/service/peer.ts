@@ -173,16 +173,34 @@ class PeerService {
         }
     }
 
+    // async setLocalDescription(answer: RTCSessionDescriptionInit): Promise<void> {
+    //     if (this.peer) {
+    //         try {
+    //             console.log("Setting remote description with answer:", answer);
+    //             await this.peer.setRemoteDescription(new RTCSessionDescription(answer));
+    //         } catch (error) {
+    //             console.error("Error setting remote description:", error);
+    //         }
+    //     }
+    // }
     async setLocalDescription(answer: RTCSessionDescriptionInit): Promise<void> {
-        if (this.peer) {
-            try {
+    if (this.peer) {
+        try {
+            // Check the current signaling state before setting remote description
+            console.log("Current signaling state before setting remote description:", this.peer.signalingState);
+            
+            if (this.peer.signalingState === "have-local-offer") {
                 console.log("Setting remote description with answer:", answer);
                 await this.peer.setRemoteDescription(new RTCSessionDescription(answer));
-            } catch (error) {
-                console.error("Error setting remote description:", error);
+                console.log("Remote description set successfully, new state:", this.peer.signalingState);
+            } else {
+                console.warn(`Cannot set remote description. Current state: ${this.peer.signalingState}, expected: have-local-offer`);
             }
+        } catch (error) {
+            console.error("Error setting remote description:", error);
         }
     }
+}
 
     async getOffer(): Promise<RTCSessionDescriptionInit | undefined> {
         if (this.peer) {

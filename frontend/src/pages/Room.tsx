@@ -9,6 +9,11 @@ import { toast } from "sonner";
 // import ReactPlayer from 'react-player';
 import { useLocation, useNavigate } from "react-router-dom";
 // import debounce from "lodash.debounce";
+declare global {
+    interface Window {
+        pendingIceCandidates?: RTCIceCandidateInit[];
+    }
+}
 
 type Message = {
     text: string;
@@ -134,9 +139,10 @@ function Room() {
                 setIsPlaying(false)
                 setIspeer(true)
                 // setIsStart(false);
+                console.log("here",socket,user,remoteUser,localStorage.getItem("room"))
                 peer.disconnect()
                 // setTimeout(() => {
-                socket?.emit("disconnect:call", {user:user.id,remote:remoteUser?.id,room:localStorage.getItem("room")});
+                socket?.emit("disconnect:call", {user:user.email,remote:remoteUser?.id,room:localStorage.getItem("room")});
                 // }, 1000);
     
             } else {
@@ -360,144 +366,211 @@ function Room() {
     //     }
     // }, [peer]);
     
-    const handleIncommingCall = useCallback(
-        async ({ id, offer, email,nflag=false }: { id: string; offer: RTCSessionDescriptionInit; email: string,nflag:boolean }) => {
-            console.log("step 6 done incoming call", id, offer, email);
-            setRemoteUser({ id, email });
-            try {
-                // if(nflag){
-                //     peer.init()
-                // }
-                // if (peer?.getPeer()?.signalingState !== "stable") {
-                //     console.warn("PeerConnection is not stable. Cannot set remote description.");
-                //     return;
-                // }
+    // const handleIncommingCall = useCallback(
+    //     async ({ id, offer, email,nflag=false }: { id: string; offer: RTCSessionDescriptionInit; email: string,nflag:boolean }) => {
+    //         console.log("step 6 done incoming call", id, offer, email);
+    //         // setRemoteUser({ id, email });
+    //         try {
+    //             // if(nflag){
+    //             //     peer.init()
+    //             // }
+    //             // if (peer?.getPeer()?.signalingState !== "stable") {
+    //             //     console.warn("PeerConnection is not stable. Cannot set remote description.");
+    //             //     return;
+    //             // }
     
-                // Create a mock MediaStream for testing
-                // const createMockStream = () => {
-                //     const canvas = document.createElement("canvas");
-                //     canvas.width = 640;
-                //     canvas.height = 480;
+    //             // Create a mock MediaStream for testing
+    //             // const createMockStream = () => {
+    //             //     const canvas = document.createElement("canvas");
+    //             //     canvas.width = 640;
+    //             //     canvas.height = 480;
                 
-                //     const ctx = canvas.getContext("2d");
-                //     if (ctx) {
-                //         ctx.fillStyle = "green";
-                //         ctx.fillRect(0, 0, canvas.width, canvas.height);
-                //         ctx.fillStyle = "white";
-                //         ctx.font = "30px Arial";
-                //         ctx.fillText("Mock Stream", 50, 50);
-                //     }
+    //             //     const ctx = canvas.getContext("2d");
+    //             //     if (ctx) {
+    //             //         ctx.fillStyle = "green";
+    //             //         ctx.fillRect(0, 0, canvas.width, canvas.height);
+    //             //         ctx.fillStyle = "white";
+    //             //         ctx.font = "30px Arial";
+    //             //         ctx.fillText("Mock Stream", 50, 50);
+    //             //     }
                 
-                //     // Create video track
-                //     const videoTrack = canvas.captureStream().getVideoTracks()[0];
+    //             //     // Create video track
+    //             //     const videoTrack = canvas.captureStream().getVideoTracks()[0];
                 
-                //     // Create audio context
-                //     const audioContext = new AudioContext();
-                //     const gainNode = audioContext.createGain();
-                //     gainNode.gain.setValueAtTime(0.2, audioContext.currentTime); // Lower volume
+    //             //     // Create audio context
+    //             //     const audioContext = new AudioContext();
+    //             //     const gainNode = audioContext.createGain();
+    //             //     gainNode.gain.setValueAtTime(0.2, audioContext.currentTime); // Lower volume
                 
-                //     const dst = audioContext.createMediaStreamDestination();
-                //     gainNode.connect(dst);
+    //             //     const dst = audioContext.createMediaStreamDestination();
+    //             //     gainNode.connect(dst);
                 
-                //     // Function to play a short beep every 5 seconds
-                //     const playBeep = () => {
-                //         const oscillator = audioContext.createOscillator();
-                //         oscillator.type = "sine"; // Smooth beep
-                //         oscillator.frequency.setValueAtTime(220, audioContext.currentTime); // Lower frequency beep
-                //         oscillator.connect(gainNode);
-                //         oscillator.start();
-                //         setTimeout(() => {
-                //             oscillator.stop();
-                //         }, 500); // Beep lasts for 500ms
-                //     };
+    //             //     // Function to play a short beep every 5 seconds
+    //             //     const playBeep = () => {
+    //             //         const oscillator = audioContext.createOscillator();
+    //             //         oscillator.type = "sine"; // Smooth beep
+    //             //         oscillator.frequency.setValueAtTime(220, audioContext.currentTime); // Lower frequency beep
+    //             //         oscillator.connect(gainNode);
+    //             //         oscillator.start();
+    //             //         setTimeout(() => {
+    //             //             oscillator.stop();
+    //             //         }, 500); // Beep lasts for 500ms
+    //             //     };
                 
-                //     // Play beep every 5 seconds
-                //     setInterval(playBeep, 5000);
+    //             //     // Play beep every 5 seconds
+    //             //     setInterval(playBeep, 5000);
                 
-                //     // Start with an initial beep
-                //     playBeep();
+    //             //     // Start with an initial beep
+    //             //     playBeep();
                 
-                //     const audioTrack = dst.stream.getAudioTracks()[0];
+    //             //     const audioTrack = dst.stream.getAudioTracks()[0];
                 
-                //     return new MediaStream([videoTrack, audioTrack]);
-                // };
-                const mockStream = await navigator.mediaDevices.getUserMedia({
-                    audio: true,
-                    video: true,
-                });
+    //             //     return new MediaStream([videoTrack, audioTrack]);
+    //             // };
+    //             const mockStream = await navigator.mediaDevices.getUserMedia({
+    //                 audio: true,
+    //                 video: true,
+    //             });
                 
-                console.log(`Incoming Call`, id, email, offer);
-                const peerConnection = peer.getPeer();
-                if(!peerConnection){
-                    return;
-                }
-                peerConnection.ontrack = (event) => {
-                    console.log("Callee received remote track:", event);
-                    const [incomingStream] = event.streams;
-                    if (incomingStream) {
-                        console.log("Setting remote stream for callee:", incomingStream);
-                        setRemoteStream(incomingStream);
+    //             console.log(`Incoming Call`, id, email, offer);
+    //             const peerConnection = peer.getPeer();
+    //             if(!peerConnection){
+    //                 return;
+    //             }
+    //             peerConnection.ontrack = (event) => {
+    //                 console.log("Callee received remote track:", event);
+    //                 const [incomingStream] = event.streams;
+    //                 if (incomingStream) {
+    //                     console.log("Setting remote stream for callee:", incomingStream);
+    //                     setRemoteStream(incomingStream);
                         
-                        if (videoRef.current) {
-                            videoRef.current.srcObject = incomingStream;
-                            videoRef.current.play().catch(err => 
-                                console.error("Error playing remote video:", err)
-                            );
-                        }
-                    }
-                };
-                mockStream.getTracks().forEach((track) => {
-                    console.log("tracks from incomming call",track)
-                    console.log("pe",peerConnection)
-                    peerConnection?.addTrack(track,mockStream);
-                });
-                const ans = await peer.getAnswer(offer);
-                peerConnection?.addEventListener("icecandidate", (event) => {
-                    if (event.candidate) {
-                        // console.log("Sending ICE candidate from callee:", event.candidate);
-                        socket?.emit("ice-candidate", {
-                            candidate: event.candidate,
-                            to: remoteUser?.id, // Sending ICE candidate to the caller
-                        });
-                    }
-                });
-                // const mockStream = createMockStream();
-                setMyStream(mockStream);
-                setIsStart(true)
-                setIsPlaying(true)
-                setMessages([])
-                peerConnection?.addEventListener("icecandidate", (event) => {
-                    if (event.candidate) {
-                        // console.log("Sending ICE candidate:", event.candidate);
-                        socket?.emit("ice-candidate", { candidate: event.candidate, to: remoteUser?.id });
-                    }else{
-                        console.log("No ICE candidate found");  
-                        console.log(event)
-                    }
-                });
+    //                     if (videoRef.current) {
+    //                         videoRef.current.srcObject = incomingStream;
+    //                         videoRef.current.play().catch(err => 
+    //                             console.error("Error playing remote video:", err)
+    //                         );
+    //                     }
+    //                 }
+    //             };
+    //             mockStream.getTracks().forEach((track) => {
+    //                 console.log("tracks from incomming call",track)
+    //                 console.log("pe",peerConnection)
+    //                 peerConnection?.addTrack(track,mockStream);
+    //             });
+    //             const ans = await peer.getAnswer(offer);
+    //             peerConnection?.addEventListener("icecandidate", (event) => {
+    //                 if (event.candidate) {
+    //                     // console.log("Sending ICE candidate from callee:", event.candidate);
+    //                     socket?.emit("ice-candidate", {
+    //                         candidate: event.candidate,
+    //                         to: remoteUser?.id, // Sending ICE candidate to the caller
+    //                     });
+    //                 }
+    //             });
+    //             // const mockStream = createMockStream();
+    //             setMyStream(mockStream);
+    //             setIsStart(true)
+    //             setIsPlaying(true)
+    //             setMessages([])
+    //             peerConnection?.addEventListener("icecandidate", (event) => {
+    //                 if (event.candidate) {
+    //                     // console.log("Sending ICE candidate:", event.candidate);
+    //                     socket?.emit("ice-candidate", { candidate: event.candidate, to: remoteUser?.id });
+    //                 }else{
+    //                     console.log("No ICE candidate found");  
+    //                     console.log(event)
+    //                 }
+    //             });
                 
     
-                // sendStreams();
+    //             // sendStreams();
                 
-                // getTracks();
-                // console.log("peer connection",peerConnection)
-                // if (peerConnection) {
-                //     peerConnection.ontrack = (event) => {
-                //         console.log("incomming track",event)
-                //         if (videoRef.current) {
-                //             videoRef.current.srcObject = new MediaStream([event.track]);
-                //             videoRef.current.play();
-                //         }
-                //     };
-                // }
-                socket?.emit("call:accepted", { to: id, ans,nflag });
-                setIspeer(false);
-            } catch (error) {
-                console.error("Error handling incoming call:", error);
+    //             // getTracks();
+    //             // console.log("peer connection",peerConnection)
+    //             // if (peerConnection) {
+    //             //     peerConnection.ontrack = (event) => {
+    //             //         console.log("incomming track",event)
+    //             //         if (videoRef.current) {
+    //             //             videoRef.current.srcObject = new MediaStream([event.track]);
+    //             //             videoRef.current.play();
+    //             //         }
+    //             //     };
+    //             // }
+    //             socket?.emit("call:accepted", { to: id, ans,nflag });
+    //             setIspeer(false);
+    //         } catch (error) {
+    //             console.error("Error handling incoming call:", error);
+    //         }
+    //     },
+    //     [socket,remoteUser]
+    // );
+    const handleIncommingCall = useCallback(
+    async ({ id, offer, email, nflag = false }: { id: string; offer: RTCSessionDescriptionInit; email: string, nflag: boolean }) => {
+        console.log("step 6 done incoming call", id, offer, email);
+        setRemoteUser({ id, email });
+        try {
+            const mockStream = await navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: true,
+            });
+            
+            const peerConnection = peer.getPeer();
+            if (!peerConnection) {
+                return;
             }
-        },
-        [socket,remoteUser]
-    );
+
+            // Set up track handler BEFORE creating answer
+            peerConnection.ontrack = (event) => {
+                console.log("Callee received remote track:", event);
+                const [incomingStream] = event.streams;
+                if (incomingStream) {
+                    console.log("Setting remote stream for callee:", incomingStream);
+                    setRemoteStream(incomingStream);
+                    
+                    if (videoRef.current) {
+                        videoRef.current.srcObject = incomingStream;
+                        videoRef.current.play().catch(err => 
+                            console.error("Error playing remote video:", err)
+                        );
+                    }
+                }
+            };
+
+            // Add local tracks BEFORE creating answer
+            mockStream.getTracks().forEach((track) => {
+                console.log("Adding track from callee:", track);
+                peerConnection.addTrack(track, mockStream);
+            });
+
+            // Create answer
+            const ans = await peer.getAnswer(offer);
+            if (!ans) {
+                throw new Error("Failed to create answer");
+            }
+
+            // Process any pending ICE candidates after setting remote description
+            processPendingIceCandidates();
+
+            // Set up ICE candidate handling
+            peerConnection.addEventListener("icecandidate", (event) => {
+                if (event.candidate) {
+                    socket?.emit("ice-candidate", {
+                        candidate: event.candidate,
+                        to: id,
+                    });
+                }
+            });
+
+            setMyStream(mockStream);
+            setIsStart(true);
+            socket?.emit("call:accepted", { to: id, ans, nflag });
+            setIspeer(false);
+        } catch (error) {
+            console.error("Error handling incoming call:", error);
+        }
+    },
+    [socket, remoteUser]
+);
 
     // const sendStreams = useCallback(() => {
     //     if (!myStream) {
@@ -577,52 +650,90 @@ function Room() {
     //     }
     // }, [remoteStream]);
     
-    const handleCallAccepted = useCallback(
-        async ({ id, ans, email,nflag }: { id: string; ans: RTCSessionDescriptionInit; email: string ; nflag:boolean }) => {
-            console.log("Step 7: Call accepted", id, ans, email);
+    // const handleCallAccepted = useCallback(
+    //     async ({ id, ans, email,nflag }: { id: string; ans: RTCSessionDescriptionInit; email: string ; nflag:boolean }) => {
+    //         console.log("Step 7: Call accepted", id, ans, email);
     
-            try {
-                const signalingState = peer.getPeer()?.signalingState;
-                console.log("Current signaling state:", signalingState);
+    //         try {
+    //             const signalingState = peer.getPeer()?.signalingState;
+    //             console.log("Current signaling state:", signalingState);
     
-                // if (signalingState !== "have-local-offer") {
-                //     console.warn(
-                //         "Cannot set local description. Expected signaling state 'have-local-offer', got:",
-                //         signalingState
-                //     );
-                //     return;
-                // }
+    //             // if (signalingState !== "have-local-offer") {
+    //             //     console.warn(
+    //             //         "Cannot set local description. Expected signaling state 'have-local-offer', got:",
+    //             //         signalingState
+    //             //     );
+    //             //     return;
+    //             // }
     
-                // Set the remote description
-                await peer.setLocalDescription(new RTCSessionDescription(ans));
+    //             // Set the remote description
+    //             await peer.setLocalDescription(new RTCSessionDescription(ans));
     
-                console.log("Call accepted and remote description set successfully:", id, email);
-                console.log("Local Description:", peer.getPeer()?.localDescription);
-                console.log("Remote Description:", peer.getPeer()?.remoteDescription);
-                setIsStart(true)
-                // negoFn()
-                setIspeer(false);
+    //             console.log("Call accepted and remote description set successfully:", id, email);
+    //             console.log("Local Description:", peer.getPeer()?.localDescription);
+    //             console.log("Remote Description:", peer.getPeer()?.remoteDescription);
+    //             setIsStart(true)
+    //             // negoFn()
+    //             setIspeer(false);
 
-                // if(nflag) handleNegoNeeded()
-                // getTracks();
-                // const peerConnection = peer.getPeer();
-                // console.log("peer connection",peerConnection)
-                // if (peerConnection) {
-                //     peerConnection.ontrack = (event) => {
-                //         console.log("call accepted track",event)
-                //         if (videoRef.current) {
-                //             videoRef.current.srcObject = new MediaStream([event.track]);
-                //             videoRef.current.play();
-                //         }
-                //     };
-                // }
-            } catch (error) {
-                console.error("Error handling call accepted:", error);
-                socket?.emit("error:call");
+    //             // if(nflag) handleNegoNeeded()
+    //             // getTracks();
+    //             // const peerConnection = peer.getPeer();
+    //             // console.log("peer connection",peerConnection)
+    //             // if (peerConnection) {
+    //             //     peerConnection.ontrack = (event) => {
+    //             //         console.log("call accepted track",event)
+    //             //         if (videoRef.current) {
+    //             //             videoRef.current.srcObject = new MediaStream([event.track]);
+    //             //             videoRef.current.play();
+    //             //         }
+    //             //     };
+    //             // }
+    //         } catch (error) {
+    //             console.error("Error handling call accepted:", error);
+    //             socket?.emit("error:call");
+    //         }
+    //     },
+    //     [ myStream]
+    // );
+    const handleCallAccepted = useCallback(
+    async ({ id, ans, email, nflag }: { id: string; ans: RTCSessionDescriptionInit; email: string; nflag: boolean }) => {
+        console.log("Step 7: Call accepted", id, ans, email);
+
+        try {
+            const peerConnection = peer.getPeer();
+            if (!peerConnection) {
+                console.error("PeerConnection not available");
+                return;
             }
-        },
-        [ myStream]
-    );
+
+            const signalingState = peerConnection.signalingState;
+            console.log("Current signaling state:", signalingState);
+
+            if (signalingState === "have-local-offer") {
+                // Set the remote description (answer from callee)
+                await peer.setLocalDescription(ans);
+                console.log("Call accepted and remote description set successfully");
+                setIsStart(true);
+                setIspeer(false);
+            } else {
+                console.warn(`Cannot accept call. Current signaling state: ${signalingState}, expected: have-local-offer`);
+                // Try to recover by creating a new offer
+                if (signalingState === "stable") {
+                    console.log("Connection is stable, creating new offer...");
+                    const offer = await peer.getOffer();
+                    if (offer && remoteUser) {
+                        socket?.emit("user:call", { to: remoteUser.id, offer, nflag: true });
+                    }
+                }
+            }
+        } catch (error) {
+            console.error("Error handling call accepted:", error);
+            socket?.emit("error:call");
+        }
+    },
+    [myStream, remoteUser, socket]
+);
     
     const isNegotiatingRef = useRef(false); // Prevent duplicate negotiations
 
@@ -851,24 +962,61 @@ function Room() {
         getTracks()
         setIsPlaying(true);
     }, [getTracks]);
-    const handleIceCandidate = useCallback(({ candidate }: { candidate: RTCIceCandidateInit }) => {
-        // console.log("Received ICE candidate:", cand  idate);
+    // const handleIceCandidate = useCallback(({ candidate }: { candidate: RTCIceCandidateInit }) => {
+    //     // console.log("Received ICE candidate:", cand  idate);
         
-        const peerConnection = peer.getPeer();
-        if (!peerConnection) {
-            console.warn("PeerConnection is not available.");
-            return;
-        }
+    //     const peerConnection = peer.getPeer();
+    //     if (!peerConnection) {
+    //         console.warn("PeerConnection is not available.");
+    //         return;
+    //     }
     
-        // 📌 Ensure remote description is set before adding candidates
-        if (peerConnection.remoteDescription) {
-            peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
-                .then(() => console.log("ICE candidate added successfully."))
-                .catch((err) => console.error("Error adding ICE candidate:", err));
-        } else {
-            console.warn("Remote description not set yet. Delaying ICE candidate.");
+    //     // 📌 Ensure remote description is set before adding candidates
+    //     if (peerConnection.remoteDescription) {
+    //         peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+    //             .then(() => console.log("ICE candidate added successfully."))
+    //             .catch((err) => console.error("Error adding ICE candidate:", err));
+    //     } else {
+    //         console.warn("Remote description not set yet. Delaying ICE candidate.");
+    //     }
+    // }, [socket]);
+    const handleIceCandidate = useCallback(({ candidate }: { candidate: RTCIceCandidateInit }) => {
+    const peerConnection = peer.getPeer();
+    if (!peerConnection) {
+        console.warn("PeerConnection is not available.");
+        return;
+    }
+
+    // Check if remote description is set before adding candidates
+    if (peerConnection.remoteDescription) {
+        peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+            .then(() => console.log("ICE candidate added successfully."))
+            .catch((err) => console.error("Error adding ICE candidate:", err));
+    } else {
+        // Store candidate for later use
+        console.warn("Remote description not set yet. Storing ICE candidate for later.");
+        
+        // You can store candidates in a queue and add them after remote description is set
+        if (!window.pendingIceCandidates) {
+            window.pendingIceCandidates = [];
         }
-    }, [socket]);
+        window.pendingIceCandidates.push(candidate);
+    }
+}, []);
+
+// Add a function to process pending ICE candidates
+const processPendingIceCandidates = useCallback(() => {
+    const peerConnection = peer.getPeer();
+    if (peerConnection && peerConnection.remoteDescription && window.pendingIceCandidates) {
+        console.log("Processing pending ICE candidates...");
+        window.pendingIceCandidates.forEach((candidate: RTCIceCandidateInit) => {
+            peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+                .then(() => console.log("Pending ICE candidate added successfully."))
+                .catch((err) => console.error("Error adding pending ICE candidate:", err));
+        });
+        window.pendingIceCandidates = [];
+    }
+}, []);
 
     const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         setMessage(e.target.value);
@@ -895,11 +1043,15 @@ function Room() {
 
     const handleDisconnect = ()=>{
         const stop = localStorage.getItem("stop")
+        console.log("stop",stop)
         if(stop === "false"){
             localStorage.setItem("stop","true")
             peer.disconnect()
             toast.success("Stopped the call")
             console.log("disconnect fn")
+            if (videoRef.current) {
+                videoRef.current.srcObject = null;
+            }
             const room = localStorage.getItem("room")
             socket?.emit("leave:room",{room})
             localStorage.removeItem("num")
@@ -935,13 +1087,33 @@ function Room() {
         socket?.on("peer:negotiation:final", handleNegoNeedFinal);
         socket?.on("peer:negotiation:final:done", handleNegoFinalDone);
         socket?.on("ice:candidate", handleIceCandidate);
+        // socket?.on("ice-candidate", async ({ candidate }) => {
+        //     try {
+        //         // console.log("Received ICE candidate:", candidate);
+        //         const peerConnection = peer.getPeer();
+        //         if (peerConnection) {
+        //             await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+        //             // console.log("Added ICE candidate.");
+        //         }
+        //     } catch (error) {
+        //         console.error("Error adding ICE candidate:", error);
+        //     }
+        // });
+        // In the useEffect where you set up socket listeners, update the ice-candidate handler:
         socket?.on("ice-candidate", async ({ candidate }) => {
             try {
-                // console.log("Received ICE candidate:", candidate);
                 const peerConnection = peer.getPeer();
                 if (peerConnection) {
-                    await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-                    // console.log("Added ICE candidate.");
+                    if (peerConnection.remoteDescription) {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+                        console.log("ICE candidate added successfully.");
+                    } else {
+                        console.warn("Remote description not set, storing candidate for later");
+                        if (!window.pendingIceCandidates) {
+                            window.pendingIceCandidates = [];
+                        }
+                        window.pendingIceCandidates.push(candidate);
+                    }
                 }
             } catch (error) {
                 console.error("Error adding ICE candidate:", error);
