@@ -89,10 +89,25 @@ class PeerService {
         };
     }
     public init(): void {
-        this.peer = null;
-        console.log("peer111",this.peer)
-        this.initializePeer();
-        console.log("peer11",this.peer)
+        // this.peer = null;
+        // console.log("peer111",this.peer)
+        // this.initializePeer();
+        // console.log("peer11",this.peer)
+        console.log("Initializing new peer connection...");
+    
+        // Ensure complete cleanup first
+        if (this.peer) {
+            this.disconnect();
+        }
+        
+        // Small delay to ensure cleanup is complete
+        setTimeout(() => {
+            this.peer = null;
+            this.icecandidates = null;
+            console.log("Peer before init:", this.peer);
+            this.initializePeer();
+            console.log("Peer after init:", this.peer);
+        }, 100);
     }
     
     public disconnect(): void {

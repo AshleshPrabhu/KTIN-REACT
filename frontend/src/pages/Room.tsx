@@ -126,7 +126,9 @@ function Room() {
             }
             if (isStart) {
                 localStorage.removeItem("num")
-                localStorage.removeItem("skip")   
+                // localStorage.removeItem("skip")  
+                localStorage.setItem("skip", "true"); 
+                localStorage.setItem("stop", "true"); 
                 setMessages([
                     { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
                     { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
@@ -160,50 +162,131 @@ function Room() {
     interface HandleSkipEvent extends React.MouseEvent<HTMLButtonElement> {}
 
     
+    // const handleSkip = useCallback((e: HandleSkipEvent) => {
+    //     console.log("skip request",user)
+    //     e.preventDefault(); 
+    //     console.log("Skipped to next");
+    //     const room = localStorage.getItem("room")
+    //     socket?.emit("skip",{to:remoteUser?.id,room})
+    // },[remoteUser])
     const handleSkip = useCallback((e: HandleSkipEvent) => {
-        console.log("skip request",user)
-        e.preventDefault(); 
-        console.log("Skipped to next");
-        const room = localStorage.getItem("room")
-        socket?.emit("skip",{to:remoteUser?.id,room})
-    },[remoteUser])
+        console.log("Skip button clicked", user);
+        e.preventDefault();
+        
+        const currentSkipStatus = localStorage.getItem("skip");
+        console.log("Current skip status:", currentSkipStatus);
+        
+        // Only proceed if not already skipping
+        if (currentSkipStatus !== "true") {
+            console.log("Sending skip request...");
+            const room = localStorage.getItem("room");
+            socket?.emit("skip", { to: remoteUser?.id, room });
+        } else {
+            console.log("Skip already in progress, ignoring...");
+        }
+    }, [remoteUser, socket, user]);
     
-    const handleSkipFn=({nflag=false,room}:{nflag:boolean,room:string})=>{
-        localStorage.removeItem("num")
-        const skip = localStorage.getItem("skip")
-        if(skip==="false"){
-            console.log("skip fn")
-            socket?.emit("leave:room",{room})
-            localStorage.removeItem("room")
-            localStorage.setItem("skip","true")
-            setMyStream(null)
-            setRemoteStream(null)
-            setRemoteUser(null)
-            setIsStart(false)   
-            setIsPlaying(false)
-            setIspeer(true)
+    // const handleSkipFn=({nflag=false,room}:{nflag:boolean,room:string})=>{
+    //     localStorage.removeItem("num")
+    //     const skip = localStorage.getItem("skip")
+    //     if(skip==="false"){
+    //         console.log("skip fn")
+    //         socket?.emit("leave:room",{room})
+    //         localStorage.removeItem("room")
+    //         localStorage.setItem("skip","true")
+    //         setMyStream(null)
+    //         setRemoteStream(null)
+    //         setRemoteUser(null)
+    //         setIsStart(false)   
+    //         setIsPlaying(false)
+    //         setIspeer(true)
+    //         if (videoRef.current) {
+    //             videoRef.current.srcObject = null;
+    //         }
+    //         setMessages([
+    //             { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+    //             { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+    //             { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+    //             { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+    //         ]);
+    //         console.log("peer1",peer.getPeer())
+    //         peer.disconnect()
+    //         console.log("peer2", peer.getPeer())
+    //         peer.init()
+    //         console.log("peer",peer.getPeer())
+
+    //         // setTimeout(() => {
+    //         //     // socket?.emit("find:pair",{email:user?.email,nflag})
+    //         socket?.emit("add:queue",{...user,nflag:true})
+
+    //         // }, 1000);
+    //     }
+    // }
+    const handleSkipFn = ({ nflag = false, room }: { nflag: boolean, room: string }) => {
+        localStorage.removeItem("num");
+        const skip = localStorage.getItem("skip");
+        
+        console.log("Skip function called, current skip flag:", skip);
+        
+        if (skip === "false" || skip === null) { // Also handle null case
+            console.log("Processing skip...");
+            
+            // Set skip to true immediately to prevent duplicate calls
+            localStorage.setItem("skip", "true");
+            
+            // Clean up the current connection
             if (videoRef.current) {
                 videoRef.current.srcObject = null;
             }
+            
+            // Stop media tracks before disconnecting
+            if (myStream) {
+                myStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+            }
+            if (remoteStream) {
+                remoteStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+            }
+            
+            // Disconnect peer connection
+            peer.disconnect();
+            
+            // Leave room
+            socket?.emit("leave:room", { room });
+            localStorage.removeItem("room");
+            
+            // Reset all states
+            setMyStream(null);
+            setRemoteStream(null);
+            setRemoteUser(null);
+            setIsStart(false);
+            setIsPlaying(false);
+            setIspeer(true);
+            
+            // Reset messages
             setMessages([
                 { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
                 { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
                 { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
                 { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
             ]);
-            console.log("peer1",peer.getPeer())
-            peer.disconnect()
-            console.log("peer2", peer.getPeer())
-            peer.init()
-            console.log("peer",peer.getPeer())
-
-            // setTimeout(() => {
-            //     // socket?.emit("find:pair",{email:user?.email,nflag})
-            socket?.emit("add:queue",{...user,nflag:true})
-
-            // }, 1000);
+            
+            // Reinitialize peer connection and find new pair
+            setTimeout(() => {
+                peer.init();
+                console.log("Peer reinitialized:", peer.getPeer());
+                
+                // Reset skip flag and find new pair
+                localStorage.setItem("skip", "false");
+                socket?.emit("add:queue", { ...user, nflag: true });
+            }, 1000); // Give some time for cleanup to complete
+        } else {
+            console.log("Skip already processed, ignoring duplicate call");
         }
-    }
+    };
 
 
     const handleNewPair = useCallback(({ id, email, room, num,nflag=false }: { id: string, email: string, room: string, num: number,nflag:boolean }) => {

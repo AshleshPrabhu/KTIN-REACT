@@ -303,28 +303,72 @@ io.on("connection", (socket) => {
     });
 
     // skip call
-    socket.on("skip",({to,room})=>{
-        console.log("skip call",to)
-        const userEmail = socketidToEmailMap.get(socket.id);
-        const remoteEmail = socketidToEmailMap.get(to);
-        // find current user in queue
-        const currentUserIndex = userQueue.findIndex((job) => job.email === userEmail);
-        // find remote user in queue
-        const remoteUserIndex = userQueue.findIndex((job) => job.email === remoteEmail);
-        // if both are not there
-        if (currentUserIndex === -1 && remoteUserIndex === -1) {
-            // add both to queue -> not now
+    // socket.on("skip",({to,room})=>{
+    //     console.log("skip call",to)
+    //     const userEmail = socketidToEmailMap.get(socket.id);
+    //     const remoteEmail = socketidToEmailMap.get(to);
+    //     // find current user in queue
+    //     const currentUserIndex = userQueue.findIndex((job) => job.email === userEmail);
+    //     // find remote user in queue
+    //     const remoteUserIndex = userQueue.findIndex((job) => job.email === remoteEmail);
+    //     // if both are not there
+    //     if (currentUserIndex === -1 && remoteUserIndex === -1) {
+    //         // add both to queue -> not now
             
-            // userQueue.push({ email: userEmail, socketId: socket.id });
-            // userQueue.push({ email: remoteEmail, socketId: to });
-            socket.emit("skip",{nflag:true,room})
-            if(to){
-                io.to(to).emit("skip",{nflag:true,room})
-            }else{
-                //handle error
+    //         // userQueue.push({ email: userEmail, socketId: socket.id });
+    //         // userQueue.push({ email: remoteEmail, socketId: to });
+    //         socket.emit("skip",{nflag:true,room})
+    //         if(to){
+    //             io.to(to).emit("skip",{nflag:true,room})
+    //         }else{
+    //             //handle error
+    //         }
+    //     }
+    // })
+    // skip call
+    socket.on("skip", ({ to, room }) => {
+        console.log("Skip call received for:", to, "in room:", room);
+        
+        try {
+            const userEmail = socketidToEmailMap.get(socket.id);
+            const remoteEmail = socketidToEmailMap.get(to);
+            
+            console.log("User emails:", userEmail, remoteEmail);
+            
+            // Find current user in queue
+            const currentUserIndex = userQueue.findIndex((job) => job.email === userEmail);
+            // Find remote user in queue  
+            const remoteUserIndex = userQueue.findIndex((job) => job.email === remoteEmail);
+            
+            console.log("Queue indices:", currentUserIndex, remoteUserIndex);
+            
+            // If both are not in queue (which is expected during active call)
+            if (currentUserIndex === -1 && remoteUserIndex === -1) {
+                // Emit skip to both users
+                socket.emit("skip", { nflag: true, room });
+                
+                if (to) {
+                    io.to(to).emit("skip", { nflag: true, room });
+                    console.log("Skip event sent to both users");
+                } else {
+                    console.log("Remote socket ID not found");
+                }
+            } else {
+                console.log("One or both users still in queue, handling differently");
+                // Handle case where users might still be in queue
+                socket.emit("skip", { nflag: true, room });
+                if (to) {
+                    io.to(to).emit("skip", { nflag: true, room });
+                }
+            }
+        } catch (error) {
+            console.error("Error in skip handler:", error);
+            socket.emit("error:call");
+            if (to) {
+                io.to(to).emit("error:call");
             }
         }
-    })
+    });
     socket.on("leave:room",({room})=>{
         socket.leave(room)
     })
