@@ -66,7 +66,7 @@ io.on("connection", (socket) => {
     // Add to queue
     socket.on("add:queue", async (data) => { 
         try {
-            const { email,nflag } = data;
+            const { email } = data;
         
             // Check if the email already exists in the maps
             if (emailToSocketIdMap.has(email)) {
@@ -103,7 +103,7 @@ io.on("connection", (socket) => {
                 userQueue.push({ email, socketId: socket.id });
         
                 // Notify the client that the user was added
-                socket.emit("user:added", { email, socketId: socket.id ,nflag});
+                socket.emit("user:added", { email, socketId: socket.id});
             }
         } catch (error) {
             console.log("add queue error in backend",error)
@@ -114,7 +114,7 @@ io.on("connection", (socket) => {
     // Find a pair
     socket.on("find:pair", async (data) => {
         try {
-            const { email,nflag } = data;
+            const { email } = data;
             console.log("Find pair request received for:", email);
             console.log("Current Queue:", userQueue);
     
@@ -144,7 +144,6 @@ io.on("connection", (socket) => {
                     id: socket.id,
                     room,
                     num: randomPick === 1 ? 0 : 1,
-                    nflag
                 });
     
                 io.to(socket.id).emit("pair:found", {
@@ -152,7 +151,6 @@ io.on("connection", (socket) => {
                     id: pair.socketId,
                     room,
                     num: randomPick,
-                    nflag
                 });
     
                 console.log(`Paired ${email} with ${pair.email}`);
@@ -171,14 +169,13 @@ io.on("connection", (socket) => {
     // Room join logic
     socket.on("room:join", (data) => {
         try {
-            const { room, email, peerEmail, num ,remoteUser,nflag } = data;
+            const { room, email, peerEmail, num ,remoteUser } = data;
             socket.join(room);
             socket.emit("room:join:success", {
                 message: `${email} and ${peerEmail} have joined room ${room}`,
                 participants: [email, peerEmail],
                 num,
                 remoteUser,
-                nflag,
                 room
             });
             io.to(room).emit("user:joined", {
@@ -186,7 +183,6 @@ io.on("connection", (socket) => {
                 participants: [email, peerEmail],
                 num,
                 remoteUser,
-                nflag,
                 room
             });
         } catch (error) {
@@ -197,13 +193,12 @@ io.on("connection", (socket) => {
     // Handle WebRTC signaling events
 
     // call from caller
-    socket.on("user:call", ({ to, offer,nflag }) => {
+    socket.on("user:call", ({ to, offer }) => {
         try {
             io.to(to).emit("incomming:call", {
                 id: socket.id,
                 offer,
                 email: socketidToEmailMap.get(socket.id),
-                nflag
             });
         } catch (error) {
             console.log("user call error in backend",error)
@@ -212,13 +207,12 @@ io.on("connection", (socket) => {
 
 
     // call accept
-    socket.on("call:accepted", ({ to, ans,nflag }) => {
+    socket.on("call:accepted", ({ to, ans }) => {
         try {
             io.to(to).emit("call:accepted", {
                 id: socket.id,
                 ans,
-                email: socketidToEmailMap.get(socket.id),
-                nflag
+                email: socketidToEmailMap.get(socket.id)
             });
             io.to(socket.id).emit("call:accepted:urs", {
                 id: socket.id,
@@ -345,10 +339,10 @@ io.on("connection", (socket) => {
             // If both are not in queue (which is expected during active call)
             if (currentUserIndex === -1 && remoteUserIndex === -1) {
                 // Emit skip to both users
-                socket.emit("skip", { nflag: true, room });
+                socket.emit("skip", { room });
                 
                 if (to) {
-                    io.to(to).emit("skip", { nflag: true, room });
+                    io.to(to).emit("skip", { room });
                     console.log("Skip event sent to both users");
                 } else {
                     console.log("Remote socket ID not found");
@@ -356,9 +350,9 @@ io.on("connection", (socket) => {
             } else {
                 console.log("One or both users still in queue, handling differently");
                 // Handle case where users might still be in queue
-                socket.emit("skip", { nflag: true, room });
+                socket.emit("skip", { room });
                 if (to) {
-                    io.to(to).emit("skip", { nflag: true, room });
+                    io.to(to).emit("skip", { room });
                 }
             }
         } catch (error) {
@@ -405,7 +399,7 @@ io.on("connection", (socket) => {
                 }
                 // await userQueue.remove({ email: remoteEmail });
                 socket?.emit("disconnect:call")
-                io.to(remote).emit("skip",{nflag:true,room})
+                io.to(remote).emit("skip",{room})
             // }
         } catch (error) {
             console.log("disconnect call error in backend", error)

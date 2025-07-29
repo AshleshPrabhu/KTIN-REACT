@@ -104,7 +104,19 @@ function Room() {
             ...prevMessages,
             { text: message.text, time: message.time, sender: 'remote' },
         ]);
-    },[messages]);
+    },[]);
+    const myVideoRef = useRef<HTMLVideoElement | null>(null);
+    useEffect(() => {
+        if (myVideoRef.current && myStream) {
+            console.log("Updating my video stream");
+            myVideoRef.current.srcObject = myStream;
+            myVideoRef.current.play().catch((err) =>
+                console.error("Error playing my video:", err)
+            );
+        } else if (myVideoRef.current && !myStream) {
+            myVideoRef.current.srcObject = null;
+        }
+    }, [myStream]);
 
     useEffect(() => {
         console.log("User updated:", user);
@@ -336,7 +348,7 @@ function Room() {
     //         // }, 1000);
     //     }
     // }
-    const handleSkipFn = ({ nflag = false, room }: { nflag: boolean, room: string }) => {
+    const handleSkipFn = ({ room }: { room: string }) => {
         localStorage.removeItem("num");
         const skip = localStorage.getItem("skip");
         
@@ -395,7 +407,7 @@ function Room() {
                 
                 // Reset skip flag and find new pair
                 localStorage.setItem("skip", "false");
-                socket?.emit("add:queue", { ...user, nflag: true });
+                socket?.emit("add:queue", { ...user});
             }, 1000); // Give some time for cleanup to complete
         } else {
             console.log("Skip already processed, ignoring duplicate call");
@@ -403,7 +415,7 @@ function Room() {
     };
 
 
-    const handleNewPair = useCallback(({ id, email, room, num,nflag=false }: { id: string, email: string, room: string, num: number,nflag:boolean }) => {
+    const handleNewPair = useCallback(({ id, email, room, num }: { id: string, email: string, room: string, num: number}) => {
         console.log("step 3 done new pair with remote user", id, email, room, num);
         let existingNum = localStorage.getItem("num");
         if (!existingNum) {
@@ -411,20 +423,20 @@ function Room() {
         }
         const newRemoteUser = { id, email };
         setRemoteUser(newRemoteUser);
-        socket?.emit("room:join", { room, remoteUser:newRemoteUser, email: user?.email, peerEmail: email, num: existingNum ? parseInt(existingNum) : num ,nflag});
+        socket?.emit("room:join", { room, remoteUser:newRemoteUser, email: user?.email, peerEmail: email, num: existingNum ? parseInt(existingNum) : num });
     }, [socket, user]);
     
-    const handleAddUser = useCallback(({ email, socketId,nflag }: { email: string, socketId: string,nflag:boolean }) => {
+    const handleAddUser = useCallback(({ email, socketId }: { email: string, socketId: string}) => {
         // setSocketUser({ email, socketId });
         console.log("step 2 done adding user",email,socketId)
-        socket?.emit("find:pair", {email,nflag});
+        socket?.emit("find:pair", {email});
     }, [socket]);
 
     const handleRoomJoin = useCallback(() => {
         console.log("step 4 done room join")
     }, []);
     
-    const handleCallUser = useCallback(async (num: number, remoteUser: { id: string; email: string } | null ,nflag:boolean=false) => {
+    const handleCallUser = useCallback(async (num: number, remoteUser: { id: string; email: string } | null) => {
         console.log("step 5 done call user", num, remoteUser);
         if (num === 1 && remoteUser) {
             console.log("Calling user...");
@@ -485,7 +497,7 @@ function Room() {
                 const offer = await peer.getOffer();
                 setMyStream(stream);
                 setMessages([])
-                socket?.emit("user:call", { to: remoteUser.id, offer,nflag });
+                socket?.emit("user:call", { to: remoteUser.id, offer });
                 setIspeer(false);
             }   catch (error) {
                 console.error("Error accessing media devices:", error);
@@ -522,7 +534,7 @@ function Room() {
                     mockStream.getTracks().forEach((track) => {
                         peerConnection?.addTrack(track);
                     });
-                    socket?.emit("user:call", { to: remoteUser.id, offer,nflag });
+                    socket?.emit("user:call", { to: remoteUser.id, offer });
                     setIspeer(false);
                     setMyStream(mockStream);
 
@@ -533,25 +545,25 @@ function Room() {
             }
         }
     }, [socket,remoteUser]);
-    const handleUserJoin = useCallback(({ message, participants, num, remoteUser, nflag=false,room} : { message: string, participants: string[],num:number,remoteUser:{id:string,email:string},nflag:boolean,room:string }) => {
+    const handleUserJoin = useCallback(({ message, participants, num, remoteUser,room} : { message: string, participants: string[],num:number,remoteUser:{id:string,email:string},room:string }) => {
         try {
             console.log("step 5 done user join", message, participants,num);
             console.log("num",num)  
             localStorage.setItem("room",room)
-            handleCallUser(num,remoteUser,nflag);
+            handleCallUser(num,remoteUser);
         } catch (error) {
             socket?.emit("error:call")
         }
     }, [handleCallUser]);
-    const remote = useCallback(()=>{
-        const peerConnection = peer.getPeer();
-        if (peerConnection) {
-            peerConnection.ontrack = (event) => {
-                console.log("Receiving remote stream:", event.streams[0]);
-                setRemoteStream(event.streams[0]); // Save remote stream for UI
-            };
-        }
-    },[peer])
+    // const remote = useCallback(()=>{
+    //     const peerConnection = peer.getPeer();
+    //     if (peerConnection) {
+    //         peerConnection.ontrack = (event) => {
+    //             console.log("Receiving remote stream:", event.streams[0]);
+    //             setRemoteStream(event.streams[0]); // Save remote stream for UI
+    //         };
+    //     }
+    // },[peer])
     // useEffect(() => {
     //     const peerConnection = peer.getPeer();
     
@@ -702,7 +714,7 @@ function Room() {
     //     [socket,remoteUser]
     // );
     const handleIncommingCall = useCallback(
-    async ({ id, offer, email, nflag = false }: { id: string; offer: RTCSessionDescriptionInit; email: string, nflag: boolean }) => {
+    async ({ id, offer, email}: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
         console.log("step 6 done incoming call", id, offer, email);
         setRemoteUser({ id, email });
         try {
@@ -762,7 +774,7 @@ function Room() {
             setIsStart(true);
             setIsPlaying(true);
             setMessages([]) 
-            socket?.emit("call:accepted", { to: id, ans, nflag });
+            socket?.emit("call:accepted", { to: id, ans });
             setIspeer(false);
         } catch (error) {
             console.error("Error handling incoming call:", error);
@@ -896,7 +908,7 @@ function Room() {
     //     [ myStream]
     // );
     const handleCallAccepted = useCallback(
-    async ({ id, ans, email, nflag }: { id: string; ans: RTCSessionDescriptionInit; email: string; nflag: boolean }) => {
+    async ({ id, ans, email }: { id: string; ans: RTCSessionDescriptionInit; email: string}) => {
         console.log("Step 7: Call accepted", id, ans, email);
 
         try {
@@ -915,6 +927,7 @@ function Room() {
                 console.log("Call accepted and remote description set successfully");
                 setIsStart(true);
                 setIspeer(false);
+                negoFn()
             } else {
                 console.warn(`Cannot accept call. Current signaling state: ${signalingState}, expected: have-local-offer`);
                 // Try to recover by creating a new offer
@@ -922,7 +935,7 @@ function Room() {
                     console.log("Connection is stable, creating new offer...");
                     const offer = await peer.getOffer();
                     if (offer && remoteUser) {
-                        socket?.emit("user:call", { to: remoteUser.id, offer, nflag: true });
+                        socket?.emit("user:call", { to: remoteUser.id, offer});
                     }
                 }
             }
@@ -983,10 +996,10 @@ function Room() {
         };
     }, [handleNegoNeeded]);
 
-    // useEffect(() => {
-    //     const cleanup = negoFn();
-    //     return cleanup;
-    // }, [negoFn]);
+    useEffect(() => {
+        const cleanup = negoFn();
+        return cleanup;
+    }, [negoFn]);
     
     const handleNegoNeedIncomming = useCallback(
         async ({ id, offer, email }: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
@@ -994,9 +1007,9 @@ function Room() {
             const ans = await peer.getAnswer(offer)
             console.log(email)
             console.log("my stream",myStream)
-            sendStreams()
-            remote()
-            getTracks()
+            // sendStreams()
+            // remote()
+            // getTracks()
             socket?.emit("peer:negotiation:done", { to: id, ans });
         },
         [socket,myStream]
@@ -1014,11 +1027,11 @@ function Room() {
     const handleNegoNeedFinal = useCallback(async ({ ans }: { ans: RTCSessionDescriptionInit }) => {
         console.log("step 10 done negotiation final");
         await peer.setLocalDescription(ans);
-        sendStreams();
-        remote()
-        getTracks()
+        // sendStreams();
+        // remote()
+        // getTracks()
         socket?.emit("peer:negotiation:final:done", { to: remoteUser?.id });
-        setIsPlaying(true);
+        // setIsPlaying(true);
     }, [ sendStreams, remoteUser]);
 
     
@@ -1203,19 +1216,19 @@ function Room() {
     }
 }, []);
 
-// Add a function to process pending ICE candidates
-const processPendingIceCandidates = useCallback(() => {
-    const peerConnection = peer.getPeer();
-    if (peerConnection && peerConnection.remoteDescription && window.pendingIceCandidates) {
-        console.log("Processing pending ICE candidates...");
-        window.pendingIceCandidates.forEach((candidate: RTCIceCandidateInit) => {
-            peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
-                .then(() => console.log("Pending ICE candidate added successfully."))
-                .catch((err) => console.error("Error adding pending ICE candidate:", err));
-        });
-        window.pendingIceCandidates = [];
-    }
-}, []);
+    // Add a function to process pending ICE candidates
+    const processPendingIceCandidates = useCallback(() => {
+        const peerConnection = peer.getPeer();
+        if (peerConnection && peerConnection.remoteDescription && window.pendingIceCandidates) {
+            console.log("Processing pending ICE candidates...");
+            window.pendingIceCandidates.forEach((candidate: RTCIceCandidateInit) => {
+                peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
+                    .then(() => console.log("Pending ICE candidate added successfully."))
+                    .catch((err) => console.error("Error adding pending ICE candidate:", err));
+            });
+            window.pendingIceCandidates = [];
+        }
+    }, []);
 
     const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         setMessage(e.target.value);
@@ -1340,6 +1353,7 @@ const processPendingIceCandidates = useCallback(() => {
         console.log("videoRef")
         console.log(videoRef)
     },[videoRef])
+    
 
     useEffect(() => {
         socket?.on("pair:found", handleNewPair);
@@ -1493,14 +1507,15 @@ const processPendingIceCandidates = useCallback(() => {
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
                             {myStream  ? (
                                 <video
-                                ref={(video) => {
-                                    if (video) {
-                                        video.srcObject = myStream; // Assign the MediaStream directly
-                                        video.play().catch((err) =>
-                                            console.error("Error playing video:", err)
-                                        );
-                                    }
-                                }}
+                                // ref={(video) => {
+                                //     if (video) {
+                                //         video.srcObject = myStream; // Assign the MediaStream directly
+                                //         video.play().catch((err) =>
+                                //             console.error("Error playing video:", err)
+                                //         );
+                                //     }
+                                // }}
+                                ref={myVideoRef}
                                 autoPlay
                                 playsInline
                                 muted={false}
