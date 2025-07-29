@@ -1424,9 +1424,12 @@ const processPendingIceCandidates = useCallback(() => {
         handleError,
         handleDisconnect,
     ]);
+    
     return (
-        <div className="h-screen bg-gradient-to-b from-black to-zinc-900">
-            <div className="h-screen max-w-7xl mx-auto grid grid-cols-2 gap-4 p-4">
+    <div className="h-screen bg-gradient-to-b from-black to-zinc-900">
+        <div className="h-screen max-w-7xl mx-auto p-2 sm:p-4">
+            {/* Desktop Layout */}
+            <div className="hidden lg:grid grid-cols-2 gap-4 h-full">
                 {/* Video and Controls */}
                 <div className="grid grid-rows-[0.83fr_0.17fr] gap-4">
                     {/* Remote Video */}
@@ -1440,8 +1443,8 @@ const processPendingIceCandidates = useCallback(() => {
                                 ref={videoRef}
                                 autoPlay
                                 muted={false}
-                                width="100%"
-                                height="100%"
+                                className="w-full h-full object-cover"
+                                style={{ objectFit: 'cover' }}
                             />
                             ) : (
                                 <>
@@ -1449,7 +1452,6 @@ const processPendingIceCandidates = useCallback(() => {
                                     <h1>{videoRef ? "Stream available" : "No stream"}</h1>
                                 </>
                             )}
-
                         </div>
                     </div>
                     {/* Controls */}
@@ -1493,7 +1495,7 @@ const processPendingIceCandidates = useCallback(() => {
                                 <video
                                 ref={(video) => {
                                     if (video) {
-                                        video.srcObject = myStream; // Assign the MediaStream directly
+                                        video.srcObject = myStream;
                                         video.play().catch((err) =>
                                             console.error("Error playing video:", err)
                                         );
@@ -1502,9 +1504,8 @@ const processPendingIceCandidates = useCallback(() => {
                                 autoPlay
                                 playsInline
                                 muted={false}
-                                width="100%"
-                                height="100%"
-                                style={{ backgroundColor: "black" }} 
+                                className="w-full h-full object-cover"
+                                style={{ backgroundColor: "black", objectFit: 'cover' }} 
                                 />
                             ) : (
                                 <>
@@ -1553,8 +1554,135 @@ const processPendingIceCandidates = useCallback(() => {
                     </div>
                 </div>
             </div>
+
+            {/* Mobile Layout */}
+            <div className="lg:hidden flex flex-col h-full gap-2">
+                {/* Remote Video - Full width on mobile */}
+                <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative h-[35vh] sm:h-[40vh]">
+                    <div className="absolute top-2 left-2 px-2 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
+                        Remote User
+                    </div>
+                    <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
+                    {videoRef ? (
+                        <video
+                            ref={videoRef}
+                            autoPlay
+                            muted={false}
+                            className="w-full h-full object-cover"
+                            style={{ objectFit: 'cover' }}
+                        />
+                        ) : (
+                            <>
+                                <VideoIcon className="h-20 w-20 sm:h-32 sm:w-32 text-zinc-700" />
+                                <h1 className="text-sm sm:text-base">{videoRef ? "Stream available" : "No stream"}</h1>
+                            </>
+                        )}
+                    </div>
+                </div>
+
+                {/* Your Video - Smaller on mobile */}
+                <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative h-[20vh] sm:h-[25vh]">
+                    <div className="absolute top-2 left-2 px-2 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
+                        You
+                    </div>
+                    <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
+                        {myStream  ? (
+                            <video
+                            ref={(video) => {
+                                if (video) {
+                                    video.srcObject = myStream;
+                                    video.play().catch((err) =>
+                                        console.error("Error playing video:", err)
+                                    );
+                                }
+                            }}
+                            autoPlay
+                            playsInline
+                            muted={false}
+                            className="w-full h-full object-cover"
+                            style={{ backgroundColor: "black", objectFit: 'cover' }} 
+                            />
+                        ) : (
+                            <>
+                            <VideoIcon className="h-12 w-12 sm:h-20 sm:w-20 text-zinc-700" />
+                            </>
+                        )}
+                    </div>
+                </div>
+
+                {/* Controls - Horizontal on mobile */}
+                <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 p-2 sm:p-3">
+                    <div className="flex items-center justify-center space-x-3 sm:space-x-4">
+                    <Button 
+                        className={`relative group h-10 sm:h-12 px-4 sm:px-6 overflow-hidden transition-all duration-300 ${
+                        isStart ? 'bg-red-600 hover:bg-red-700' : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80'
+                        } text-white rounded-full`}
+                        onClick={handleStartStop}
+                    >
+                            <div className="relative flex items-center space-x-1 sm:space-x-2">
+                                {isPlaying ? <Pause className="h-4 w-4 sm:h-5 sm:w-5" /> : <Play className="h-4 w-4 sm:h-5 sm:w-5" />}
+                                <span className="text-sm sm:text-base font-medium">{isPlaying ? 'Stop' : 'Start'}</span>
+                            </div>
+                        <div className="absolute inset-0 h-full w-full bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+                        </Button>
+        
+                    <Button 
+                        className={`relative group h-10 sm:h-12 px-4 sm:px-6 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden ${!isStart?"cursor-not-allowed":""}`}
+                        onClick={handleSkip}
+                        disabled={!isStart}
+                    >
+                            <div className="relative flex items-center space-x-1 sm:space-x-2">
+                                <SkipForward className="h-4 w-4 sm:h-5 sm:w-5" />
+                                <span className="text-sm sm:text-base font-medium">Skip</span>
+                            </div>
+                        <div className="absolute inset-0 h-full w-full bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+                        </Button>
+                    </div>
+                </div>
+
+                {/* Chat - Remaining space */}
+                <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex flex-col flex-1 min-h-0">
+                    <div className="flex-1 p-3 sm:p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
+                        <div className="space-y-3 sm:space-y-4">
+                            {messages.map((msg, index) => (
+                    <div
+                        key={index}
+                        className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
+                    >
+                        <div
+                        className={`p-2 sm:p-3 rounded-lg max-w-[85%] sm:max-w-[80%] break-words text-sm sm:text-base ${
+                            msg.sender === 'user'
+                            ? '  text-white rounded-tr-none'
+                            : 'bg-zinc-800 text-white rounded-tl-none'
+                        }`}
+                        >
+                                        {msg.text}
+                                    </div>
+                                    <span className="text-xs text-zinc-500 mt-1">{msg.time}</span>
+                                </div>
+                            ))}
+                            <div ref={messagesEndRef} />
+                        </div>
+                    </div>
+                    <form onSubmit={handleSendMessage} className="p-3 sm:p-4 border-t border-zinc-800">
+                        <div className="flex space-x-2">
+                            <Input
+                            value={message}
+                            onChange={handleInputChange}
+                            placeholder="Type a message..."
+                            className={`bg-zinc-800 border-zinc-700 text-white text-sm sm:text-base ${!isStart?"cursor-not-allowed":""}`}
+                            disabled={!isStart}
+                            />
+                            <Button type="submit" className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-3 sm:px-6 text-sm sm:text-base ${!isStart?"cursor-not-allowed":""}`} disabled={!isStart}>
+                                Send
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
-    );
+    </div>
+);
 }
 
 export default Room;
