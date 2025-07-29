@@ -96,8 +96,11 @@ class PeerService {
         console.log("Initializing new peer connection...");
     
         // Ensure complete cleanup first
-        if (this.peer) {
+        // if (this.peer) {
             this.disconnect();
+        // }
+        if (window.pendingIceCandidates) {
+            window.pendingIceCandidates = [];
         }
         
         // Small delay to ensure cleanup is complete
@@ -107,7 +110,7 @@ class PeerService {
             console.log("Peer before init:", this.peer);
             this.initializePeer();
             console.log("Peer after init:", this.peer);
-        }, 100);
+        }, 200);
     }
     
     public disconnect(): void {
@@ -133,6 +136,11 @@ class PeerService {
             this.peer.getTransceivers().forEach((transceiver) => {
                 transceiver.receiver.track?.stop(); // Stop receiving tracks
                 transceiver.stop(); // Properly stop transceiver
+            });
+            this.peer.getTransceivers().forEach(transceiver => {
+                if (transceiver.sender.track) {
+                    transceiver.sender.track.stop();
+                }
             });
     
             // Clear event listeners to prevent stale references

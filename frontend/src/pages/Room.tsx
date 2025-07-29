@@ -115,48 +115,162 @@ function Room() {
 
 
     interface HandleStartStopEvent extends React.MouseEvent<HTMLButtonElement> {}
+    // const handleStartStop = (e: HandleStartStopEvent) => {
+    //     try {
+    //         console.log("aaaaaa")
+    //         console.log("iss",isStart)
+    //         e.preventDefault();
+    //         if (!user) {
+    //             console.error("User is undefined. Cannot proceed with start/stop action.");
+    //             return;
+    //         }
+    //         if (isStart) {
+    //             localStorage.removeItem("num")
+    //             // localStorage.removeItem("skip")  
+    //             localStorage.setItem("skip", "true"); 
+    //             localStorage.setItem("stop", "true"); 
+    //             setMessages([
+    //                 { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+    //                 { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+    //                 { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+    //                 { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+    //             ]);
+    //             setRemoteUser(null);
+    //             setRemoteStream(null)
+    //             setIsStart(false)
+    //             setIsPlaying(false)
+    //             setIspeer(true)
+    //             // setIsStart(false);
+    //             console.log("here",socket,user,remoteUser,localStorage.getItem("room"))
+    //             peer.disconnect()
+    //             // setTimeout(() => {
+    //             socket?.emit("disconnect:call", {user:user.email,remote:remoteUser?.id,room:localStorage.getItem("room")});
+    //             // }, 1000);
+    
+    //         } else {
+    //             setMessages([]);
+    //             localStorage.setItem("skip", "false")
+    //             localStorage.setItem("stop", "false")
+    //             const peerConnection = peer.getPeer()
+    //             console.log("peer",peerConnection)
+    //             socket?.emit("add:queue", user);
+    //         }
+    //     } catch (error) {
+    //         toast.error("something went wrong please try again")
+    //     }
+    // };
     const handleStartStop = (e: HandleStartStopEvent) => {
         try {
-            console.log("aaaaaa")
-            console.log("iss",isStart)
+            console.log("Start/Stop button clicked, current isStart:", isStart);
             e.preventDefault();
+            
             if (!user) {
                 console.error("User is undefined. Cannot proceed with start/stop action.");
                 return;
             }
+            
             if (isStart) {
-                localStorage.removeItem("num")
-                // localStorage.removeItem("skip")  
-                localStorage.setItem("skip", "true"); 
-                localStorage.setItem("stop", "true"); 
+                // STOPPING - Complete cleanup
+                console.log("Stopping call for user:", user.email);
+                
+                // Set flags immediately to prevent race conditions
+                localStorage.setItem("skip", "true");
+                localStorage.setItem("stop", "true");
+                
+                // Clean up media streams properly
+                if (myStream) {
+                    myStream.getTracks().forEach(track => {
+                        console.log(`Stopping ${track.kind} track`);
+                        track.stop();
+                    });
+                    setMyStream(null);
+                }
+                
+                if (remoteStream) {
+                    remoteStream.getTracks().forEach(track => {
+                        track.stop();
+                    });
+                    setRemoteStream(null);
+                }
+                
+                // Clean up video elements
+                if (videoRef.current) {
+                    videoRef.current.srcObject = null;
+                    videoRef.current.load(); // Force video element to reset
+                }
+                
+                // Disconnect peer connection
+                peer.disconnect();
+                
+                // Get current room and remote user before clearing
+                const room = localStorage.getItem("room");
+                const currentRemoteUser = remoteUser;
+                
+                // Reset all UI states
+                setIsStart(false);
+                setIsPlaying(false);
+                setIspeer(true);
+                setRemoteUser(null);
                 setMessages([
                     { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
                     { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
                     { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
                     { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
                 ]);
-                setRemoteUser(null);
-                setRemoteStream(null)
-                setIsStart(false)
-                setIsPlaying(false)
-                setIspeer(true)
-                // setIsStart(false);
-                console.log("here",socket,user,remoteUser,localStorage.getItem("room"))
-                peer.disconnect()
-                // setTimeout(() => {
-                socket?.emit("disconnect:call", {user:user.email,remote:remoteUser?.id,room:localStorage.getItem("room")});
-                // }, 1000);
-    
+                
+                // Clean up localStorage
+                localStorage.removeItem("num");
+                localStorage.removeItem("room");
+                
+                // Notify backend about disconnect
+                socket?.emit("disconnect:call", {
+                    user: user.email,
+                    remote: currentRemoteUser?.id,
+                    room: room,
+                    isStop: true
+                });
+                
+                // Reset flags after a short delay to allow for proper cleanup
+                setTimeout(() => {
+                    localStorage.setItem("skip", "false");
+                    localStorage.setItem("stop", "false");
+                    console.log("Stop cleanup completed, ready for next start");
+                }, 500);
+                
             } else {
+                // STARTING - Fresh initialization
+                console.log("Starting call for user:", user.email);
+                
+                // Ensure clean state before starting
+                localStorage.setItem("skip", "false");
+                localStorage.setItem("stop", "false");
+                localStorage.removeItem("num");
+                localStorage.removeItem("room");
+                
+                // Clear any existing messages for fresh session
                 setMessages([]);
-                localStorage.setItem("skip", "false")
-                localStorage.setItem("stop", "false")
-                const peerConnection = peer.getPeer()
-                console.log("peer",peerConnection)
+                
+                // Ensure peer connection is properly initialized
+                const peerConnection = peer.getPeer();
+                if (!peerConnection) {
+                    console.log("Initializing new peer connection for start");
+                    peer.init();
+                }
+                
+                // Add to queue
+                console.log("Adding user to queue:", user);
                 socket?.emit("add:queue", user);
             }
         } catch (error) {
-            toast.error("something went wrong please try again")
+            console.error("Error in handleStartStop:", error);
+            toast.error("Something went wrong, please try again");
+            
+            // Reset to safe state on error
+            localStorage.setItem("skip", "false");
+            localStorage.setItem("stop", "false");
+            setIsStart(false);
+            setIsPlaying(false);
+            setIspeer(true);
         }
     };
     interface HandleSkipEvent extends React.MouseEvent<HTMLButtonElement> {}
@@ -1124,35 +1238,102 @@ const processPendingIceCandidates = useCallback(() => {
     },[socket,user])
 
 
-    const handleDisconnect = ()=>{
-        const stop = localStorage.getItem("stop")
-        console.log("stop",stop)
-        if(stop === "false"){
-            localStorage.setItem("stop","true")
-            peer.disconnect()
-            toast.success("Stopped the call")
-            console.log("disconnect fn")
+    // const handleDisconnect = ()=>{
+    //     const stop = localStorage.getItem("stop")
+    //     console.log("stop",stop)
+    //     if(stop === "false"){
+    //         localStorage.setItem("stop","true")
+    //         peer.disconnect()
+    //         toast.success("Stopped the call")
+    //         console.log("disconnect fn")
+    //         if (videoRef.current) {
+    //             videoRef.current.srcObject = null;
+    //         }
+    //         const room = localStorage.getItem("room")
+    //         socket?.emit("leave:room",{room})
+    //         localStorage.removeItem("num")
+    //         localStorage.removeItem("room")
+    //         setMyStream(null)
+    //         setRemoteStream(null)
+    //         setRemoteUser(null)
+    //         setIsStart(false)   
+    //         setIsPlaying(false)
+    //         setIspeer(true)
+    //         setMessages([
+    //             { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
+    //             { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
+    //             { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
+    //             { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
+    //         ]);
+    //     }
+    // }
+    const handleDisconnect = useCallback(() => {
+        const stop = localStorage.getItem("stop");
+        console.log("Disconnect handler called, stop flag:", stop);
+        
+        // Only process if this is a legitimate disconnect (not from our own stop action)
+        if (stop === "false" || stop === null) {
+            console.log("Processing disconnect from remote user");
+            
+            // Set stop flag to prevent duplicate processing
+            localStorage.setItem("stop", "true");
+            
+            // Clean up media streams
+            if (myStream) {
+                myStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+                setMyStream(null);
+            }
+            
+            if (remoteStream) {
+                remoteStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+                setRemoteStream(null);
+            }
+            
+            // Clean up video elements
             if (videoRef.current) {
                 videoRef.current.srcObject = null;
+                videoRef.current.load();
             }
-            const room = localStorage.getItem("room")
-            socket?.emit("leave:room",{room})
-            localStorage.removeItem("num")
-            localStorage.removeItem("room")
-            setMyStream(null)
-            setRemoteStream(null)
-            setRemoteUser(null)
-            setIsStart(false)   
-            setIsPlaying(false)
-            setIspeer(true)
+            
+            // Disconnect peer connection
+            peer.disconnect();
+            
+            // Clean up room
+            const room = localStorage.getItem("room");
+            if (room) {
+                socket?.emit("leave:room", { room });
+            }
+            localStorage.removeItem("num");
+            localStorage.removeItem("room");
+            
+            // Reset all states
+            setRemoteUser(null);
+            setIsStart(false);
+            setIsPlaying(false);
+            setIspeer(true);
             setMessages([
                 { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
                 { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
                 { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
                 { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
             ]);
+            
+            // Reset flags after cleanup
+            setTimeout(() => {
+                localStorage.setItem("skip", "false");
+                localStorage.setItem("stop", "false");
+            }, 500);
+            
+            toast.info("Other user disconnected");
+        } else {
+            console.log("Ignoring disconnect - this was from our own stop action");
         }
-    }
+    }, [socket, myStream, remoteStream, videoRef]);
+    
     useEffect(()=>{
         console.log("videoRef")
         console.log(videoRef)

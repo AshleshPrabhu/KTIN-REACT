@@ -397,7 +397,7 @@ io.on("connection", (socket) => {
                 // emailToSocketIdMap.delete(remoteEmail);
                 // socketidToEmailMap.delete(user);
                 // socketidToEmailMap.delete(remote);
-                console.log(user,remote,room,"yo")
+                // console.log(user,remote,room,"yo")
                 // await userQueue.remove({ email: user });
                 const index = userQueue.findIndex(u => u.email === user);
                 if (index !== -1) {
