@@ -49,19 +49,19 @@ io.on("connection", (socket) => {
     });
 
     // socket disconnect
-    socket.on("disconnect", () => {
-        try {
-            console.log(`Socket Disconnected: ${socket.id}`);
-            const email = socketidToEmailMap.get(socket.id);
-            if (email) {
-                emailToSocketIdMap.delete(email);
-                socketidToEmailMap.delete(socket.id);
-            }
-            userQueue.splice(userQueue.findIndex(job => job.socketId === socket.id), 1);
-        } catch (error) {
-            console.log("error occured during disconnection")
-        }
-    });
+    // socket.on("disconnect", () => {
+    //     try {
+    //         console.log(`Socket Disconnected: ${socket.id}`);
+    //         const email = socketidToEmailMap.get(socket.id);
+    //         if (email) {
+    //             emailToSocketIdMap.delete(email);
+    //             socketidToEmailMap.delete(socket.id);
+    //         }
+    //         userQueue.splice(userQueue.findIndex(job => job.socketId === socket.id), 1);
+    //     } catch (error) {
+    //         console.log("error occured during disconnection")
+    //     }
+    // });
 
     // Add to queue
     socket.on("add:queue", async (data) => { 
@@ -376,33 +376,148 @@ io.on("connection", (socket) => {
             //handle error
         }
     }); 
+
+    // socket.on("browser:disconnect",async({remoteUser,room})=>{
+    //     socket.leave(room)
+    //     io.to(remoteUser.id).emit("skip")
+    // })
     
 
-    // Handle disconnection
-    socket.on("disconnect:call", async({user,remote,room}) => {
+    // // Handle disconnection
+    // socket.on("disconnect:call", async({user,remote,room}) => {
+    //     try {
+    //         // remove the user from list but ig we should keep the remote user and make him continue
+    //         // const userEmail = socketidToEmailMap.get(user);
+    //         // const remoteEmail = socketidToEmailMap.get(remote);
+    //         // console.log("diconnect:call",userEmail,remoteEmail)
+    //         // if (userEmail && remoteEmail) {
+    //             // console.log(`Removing pair ${userEmail} and ${remoteEmail} from queue`);
+    //             // emailToSocketIdMap.delete(userEmail);
+    //             // emailToSocketIdMap.delete(remoteEmail);
+    //             // socketidToEmailMap.delete(user);
+    //             // socketidToEmailMap.delete(remote);
+    //             // console.log(user,remote,room,"yo")
+    //             // await userQueue.remove({ email: user });
+    //             const index = userQueue.findIndex(u => u.email === user);
+    //             if (index !== -1) {
+    //                 userQueue.splice(index, 1);
+    //             }
+    //             // await userQueue.remove({ email: remoteEmail });
+    //             socket?.emit("disconnect:call")
+    //             io.to(remote).emit("skip",{room})
+    //         // }
+    //     } catch (error) {
+    //         console.log("disconnect call error in backend", error)
+    //     }
+    // });
+    // Add this new event handler
+    socket.on("browser:closing", ({ user, remote, room }) => {
         try {
-            // remove the user from list but ig we should keep the remote user and make him continue
-            // const userEmail = socketidToEmailMap.get(user);
-            // const remoteEmail = socketidToEmailMap.get(remote);
-            // console.log("diconnect:call",userEmail,remoteEmail)
-            // if (userEmail && remoteEmail) {
-                // console.log(`Removing pair ${userEmail} and ${remoteEmail} from queue`);
-                // emailToSocketIdMap.delete(userEmail);
-                // emailToSocketIdMap.delete(remoteEmail);
-                // socketidToEmailMap.delete(user);
-                // socketidToEmailMap.delete(remote);
-                // console.log(user,remote,room,"yo")
-                // await userQueue.remove({ email: user });
-                const index = userQueue.findIndex(u => u.email === user);
-                if (index !== -1) {
-                    userQueue.splice(index, 1);
-                }
-                // await userQueue.remove({ email: remoteEmail });
-                socket?.emit("disconnect:call")
-                io.to(remote).emit("skip",{room})
-            // }
+            console.log(`Browser closing for user: ${user}, remote: ${remote}, room: ${room}`);
+            
+            // Remove user from queue if present
+            const index = userQueue.findIndex(u => u.email === user);
+            if (index !== -1) {
+                userQueue.splice(index, 1);
+                console.log(`Removed ${user} from queue due to browser close`);
+            }
+            
+            // Notify remote user and trigger auto-skip
+            if (remote) {
+                io.to(remote).emit("user:disconnected:auto_skip", {
+                    message: "Other user closed their browser",
+                    room,
+                    reason: "browser_close"
+                });
+                console.log(`Notified ${remote} about browser close`);
+            }
+            
+            // Clean up room
+            socket.leave(room);
+            
         } catch (error) {
-            console.log("disconnect call error in backend", error)
+            console.log("Browser closing handler error:", error);
+        }
+    });
+
+    // Update the existing disconnect handler to be more robust
+    socket.on("disconnect", (reason) => {
+        try {
+            console.log(`Socket Disconnected: ${socket.id}, Reason: ${reason}`);
+            const email = socketidToEmailMap.get(socket.id);
+            
+            if (email) {
+                // Find if this user was in a room
+                const rooms = [...socket.rooms];
+                const room = rooms.find(r => r !== socket.id); // Find actual room (not socket id)
+                
+                if (room) {
+                    console.log(`User ${email} disconnected from room ${room}, triggering auto-skip for other user`);
+                    
+                    // Notify other users in the room about disconnection and trigger skip
+                    socket.to(room).emit("user:disconnected:auto_skip", {
+                        email,
+                        socketId: socket.id,
+                        reason: reason || "disconnect",
+                        room
+                    });
+                }
+                
+                // Clean up mappings
+                emailToSocketIdMap.delete(email);
+                socketidToEmailMap.delete(socket.id);
+                
+                // Remove from queue if present
+                const queueIndex = userQueue.findIndex(job => job.socketId === socket.id);
+                if (queueIndex !== -1) {
+                    userQueue.splice(queueIndex, 1);
+                    console.log(`Removed ${email} from queue due to disconnect`);
+                }
+            }
+        } catch (error) {
+            console.log("Error during disconnect cleanup:", error);
+        }
+    });
+
+    // Update disconnect:call handler
+    socket.on("disconnect:call", ({ user, remote, room, isReload = false, isStop = false }) => {
+        try {
+            console.log(`Disconnect call: ${user}, remote: ${remote}, room: ${room}, isReload: ${isReload}, isStop: ${isStop}`);
+            
+            // Remove from queue
+            const index = userQueue.findIndex(u => u.email === user);
+            if (index !== -1) {
+                userQueue.splice(index, 1);
+            }
+            
+            if (remote) {
+                if (isReload) {
+                    // Handle page reload - trigger auto-skip for other user
+                    io.to(remote).emit("user:disconnected:auto_skip", { 
+                        message: "Other user refreshed their page",
+                        room,
+                        reason: "reload"
+                    });
+                } else if (isStop) {
+                    // Handle intentional stop - trigger auto-skip
+                    io.to(remote).emit("user:disconnected:auto_skip", { 
+                        message: "Other user stopped the call",
+                        room,
+                        reason: "stop" 
+                    });
+                } else {
+                    // Handle unexpected disconnect - trigger auto-skip
+                    io.to(remote).emit("user:disconnected:auto_skip", { 
+                        message: "Other user disconnected unexpectedly", 
+                        room,
+                        reason: "disconnect"
+                    });
+                }
+            }
+            
+            socket.emit("disconnect:call");
+        } catch (error) {
+            console.log("Disconnect call error in backend", error);
         }
     });
 });

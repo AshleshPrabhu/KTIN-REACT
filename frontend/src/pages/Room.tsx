@@ -1285,15 +1285,12 @@ function Room() {
     const handleDisconnect = useCallback(() => {
         const stop = localStorage.getItem("stop");
         console.log("Disconnect handler called, stop flag:", stop);
-        
-        // Only process if this is a legitimate disconnect (not from our own stop action)
+
         if (stop === "false" || stop === null) {
             console.log("Processing disconnect from remote user");
             
-            // Set stop flag to prevent duplicate processing
             localStorage.setItem("stop", "true");
             
-            // Clean up media streams
             if (myStream) {
                 myStream.getTracks().forEach(track => {
                     track.stop();
@@ -1308,16 +1305,13 @@ function Room() {
                 setRemoteStream(null);
             }
             
-            // Clean up video elements
             if (videoRef.current) {
                 videoRef.current.srcObject = null;
                 videoRef.current.load();
             }
             
-            // Disconnect peer connection
             peer.disconnect();
             
-            // Clean up room
             const room = localStorage.getItem("room");
             if (room) {
                 socket?.emit("leave:room", { room });
@@ -1325,7 +1319,6 @@ function Room() {
             localStorage.removeItem("num");
             localStorage.removeItem("room");
             
-            // Reset all states
             setRemoteUser(null);
             setIsStart(false);
             setIsPlaying(false);
@@ -1337,7 +1330,6 @@ function Room() {
                 { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
             ]);
             
-            // Reset flags after cleanup
             setTimeout(() => {
                 localStorage.setItem("skip", "false");
                 localStorage.setItem("stop", "false");
@@ -1353,6 +1345,108 @@ function Room() {
         console.log("videoRef")
         console.log(videoRef)
     },[videoRef])
+    const handleUserDisconnectedAutoSkip = useCallback(({ message, room, reason }: { message: string, room: string, reason: string }) => {
+        console.log("User disconnected, auto-skipping:", message, reason);
+        
+        // Show appropriate message based on reason
+        switch (reason) {
+            case "reload":
+                toast.info("Other user refreshed their page. Finding new partner...");
+                break;
+            case "stop":
+                toast.info("Other user stopped the call. Finding new partner...");
+                break;
+            case "browser_close":
+                toast.info("Other user closed their browser. Finding new partner...");
+                break;
+            case "disconnect":
+            default:
+                toast.info("Other user disconnected. Finding new partner...");
+                break;
+        }
+        
+        // Automatically trigger skip functionality
+        setTimeout(() => {
+            handleSkipFn({ room });
+        }, 1000); // Small delay to show the message
+        
+    }, [handleSkipFn]);
+
+    useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        console.log("Page about to unload/reload, cleaning up...");
+        
+        const room = localStorage.getItem("room");
+        const currentRemoteUser = remoteUser; 
+        
+        localStorage.removeItem("room");
+        localStorage.removeItem("num");
+        localStorage.setItem("skip", "false");
+        localStorage.setItem("stop", "false");
+        
+        if (myStream) {
+            myStream.getTracks().forEach(track => {
+                try {
+                    track.stop();
+                } catch (error) {
+                    console.error("Error stopping track:", error);
+                }
+            });
+        }
+        
+        if (remoteStream) {
+            remoteStream.getTracks().forEach(track => {
+                try {
+                    track.stop();
+                } catch (error) {
+                    console.error("Error stopping remote track:", error);
+                }
+            });
+        }
+        
+        if (videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
+        if (myVideoRef.current) {
+            myVideoRef.current.srcObject = null;
+        }
+        
+        try {
+            peer.disconnect();
+        } catch (error) {
+            console.error("Error disconnecting peer:", error);
+        }
+        
+        if (currentRemoteUser && room && socket?.connected) {
+            try {
+                socket.emit("browser:closing", {
+                    user: user?.email,
+                    remote: currentRemoteUser.id,
+                    room: room
+                });
+                
+                socket.emit("disconnect:call", {
+                    user: user?.email,
+                    remote: currentRemoteUser.id,
+                    room: room,
+                    isReload: true
+                });
+                
+                // Leave room
+                socket.emit("leave:room", { room });
+            } catch (error) {
+                console.error("Error notifying backend:", error);
+            }
+        }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('unload', handleBeforeUnload);
+    
+    return () => {
+        window.removeEventListener('beforeunload', handleBeforeUnload);
+        window.removeEventListener('unload', handleBeforeUnload);
+    };
+}, [isStart, remoteUser, user, myStream, remoteStream, socket]);
     
 
     useEffect(() => {
@@ -1367,6 +1461,8 @@ function Room() {
         socket?.on("peer:negotiation:final", handleNegoNeedFinal);
         socket?.on("peer:negotiation:final:done", handleNegoFinalDone);
         socket?.on("ice:candidate", handleIceCandidate);
+        socket?.on("user:disconnected:auto_skip", handleUserDisconnectedAutoSkip);
+    
         // socket?.on("ice-candidate", async ({ candidate }) => {
         //     try {
         //         // console.log("Received ICE candidate:", candidate);
@@ -1421,6 +1517,7 @@ function Room() {
             socket?.off("skip", handleSkipFn);
             socket?.off("error:call", handleError);
             socket?.off("disconnect:call", handleDisconnect);
+            socket?.off("user:disconnected:auto_skip", handleUserDisconnectedAutoSkip);
         };
     }, [
         socket,
