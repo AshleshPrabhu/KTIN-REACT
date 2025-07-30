@@ -39,6 +39,7 @@ function Room() {
     }, [token]);
 
     const [isPlaying, setIsPlaying] = useState(false);
+    
     const [isStart, setIsStart] = useState(false);
     const [ispeer, setIspeer] = useState(true)
     const [message, setMessage] = useState("");
@@ -127,50 +128,7 @@ function Room() {
 
 
     interface HandleStartStopEvent extends React.MouseEvent<HTMLButtonElement> {}
-    // const handleStartStop = (e: HandleStartStopEvent) => {
-    //     try {
-    //         console.log("aaaaaa")
-    //         console.log("iss",isStart)
-    //         e.preventDefault();
-    //         if (!user) {
-    //             console.error("User is undefined. Cannot proceed with start/stop action.");
-    //             return;
-    //         }
-    //         if (isStart) {
-    //             localStorage.removeItem("num")
-    //             // localStorage.removeItem("skip")  
-    //             localStorage.setItem("skip", "true"); 
-    //             localStorage.setItem("stop", "true"); 
-    //             setMessages([
-    //                 { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
-    //                 { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
-    //                 { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
-    //                 { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
-    //             ]);
-    //             setRemoteUser(null);
-    //             setRemoteStream(null)
-    //             setIsStart(false)
-    //             setIsPlaying(false)
-    //             setIspeer(true)
-    //             // setIsStart(false);
-    //             console.log("here",socket,user,remoteUser,localStorage.getItem("room"))
-    //             peer.disconnect()
-    //             // setTimeout(() => {
-    //             socket?.emit("disconnect:call", {user:user.email,remote:remoteUser?.id,room:localStorage.getItem("room")});
-    //             // }, 1000);
     
-    //         } else {
-    //             setMessages([]);
-    //             localStorage.setItem("skip", "false")
-    //             localStorage.setItem("stop", "false")
-    //             const peerConnection = peer.getPeer()
-    //             console.log("peer",peerConnection)
-    //             socket?.emit("add:queue", user);
-    //         }
-    //     } catch (error) {
-    //         toast.error("something went wrong please try again")
-    //     }
-    // };
     const handleStartStop = (e: HandleStartStopEvent) => {
         try {
             console.log("Start/Stop button clicked, current isStart:", isStart);
@@ -288,13 +246,6 @@ function Room() {
     interface HandleSkipEvent extends React.MouseEvent<HTMLButtonElement> {}
 
     
-    // const handleSkip = useCallback((e: HandleSkipEvent) => {
-    //     console.log("skip request",user)
-    //     e.preventDefault(); 
-    //     console.log("Skipped to next");
-    //     const room = localStorage.getItem("room")
-    //     socket?.emit("skip",{to:remoteUser?.id,room})
-    // },[remoteUser])
     const handleSkip = useCallback((e: HandleSkipEvent) => {
         console.log("Skip button clicked", user);
         e.preventDefault();
@@ -312,42 +263,7 @@ function Room() {
         }
     }, [remoteUser, socket, user]);
     
-    // const handleSkipFn=({nflag=false,room}:{nflag:boolean,room:string})=>{
-    //     localStorage.removeItem("num")
-    //     const skip = localStorage.getItem("skip")
-    //     if(skip==="false"){
-    //         console.log("skip fn")
-    //         socket?.emit("leave:room",{room})
-    //         localStorage.removeItem("room")
-    //         localStorage.setItem("skip","true")
-    //         setMyStream(null)
-    //         setRemoteStream(null)
-    //         setRemoteUser(null)
-    //         setIsStart(false)   
-    //         setIsPlaying(false)
-    //         setIspeer(true)
-    //         if (videoRef.current) {
-    //             videoRef.current.srcObject = null;
-    //         }
-    //         setMessages([
-    //             { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
-    //             { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
-    //             { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
-    //             { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
-    //         ]);
-    //         console.log("peer1",peer.getPeer())
-    //         peer.disconnect()
-    //         console.log("peer2", peer.getPeer())
-    //         peer.init()
-    //         console.log("peer",peer.getPeer())
 
-    //         // setTimeout(() => {
-    //         //     // socket?.emit("find:pair",{email:user?.email,nflag})
-    //         socket?.emit("add:queue",{...user,nflag:true})
-
-    //         // }, 1000);
-    //     }
-    // }
     const handleSkipFn = ({ room }: { room: string }) => {
         localStorage.removeItem("num");
         const skip = localStorage.getItem("skip");
@@ -555,164 +471,6 @@ function Room() {
             socket?.emit("error:call")
         }
     }, [handleCallUser]);
-    // const remote = useCallback(()=>{
-    //     const peerConnection = peer.getPeer();
-    //     if (peerConnection) {
-    //         peerConnection.ontrack = (event) => {
-    //             console.log("Receiving remote stream:", event.streams[0]);
-    //             setRemoteStream(event.streams[0]); // Save remote stream for UI
-    //         };
-    //     }
-    // },[peer])
-    // useEffect(() => {
-    //     const peerConnection = peer.getPeer();
-    
-    //     if (peerConnection) {
-    //         peerConnection.ontrack = (event) => {
-    //             console.log("Receiving remote stream:", event.streams[0]);
-    //             setRemoteStream(event.streams[0]); // Save remote stream for UI
-    //         };
-    //     }
-    // }, [peer]);
-    
-    // const handleIncommingCall = useCallback(
-    //     async ({ id, offer, email,nflag=false }: { id: string; offer: RTCSessionDescriptionInit; email: string,nflag:boolean }) => {
-    //         console.log("step 6 done incoming call", id, offer, email);
-    //         // setRemoteUser({ id, email });
-    //         try {
-    //             // if(nflag){
-    //             //     peer.init()
-    //             // }
-    //             // if (peer?.getPeer()?.signalingState !== "stable") {
-    //             //     console.warn("PeerConnection is not stable. Cannot set remote description.");
-    //             //     return;
-    //             // }
-    
-    //             // Create a mock MediaStream for testing
-    //             // const createMockStream = () => {
-    //             //     const canvas = document.createElement("canvas");
-    //             //     canvas.width = 640;
-    //             //     canvas.height = 480;
-                
-    //             //     const ctx = canvas.getContext("2d");
-    //             //     if (ctx) {
-    //             //         ctx.fillStyle = "green";
-    //             //         ctx.fillRect(0, 0, canvas.width, canvas.height);
-    //             //         ctx.fillStyle = "white";
-    //             //         ctx.font = "30px Arial";
-    //             //         ctx.fillText("Mock Stream", 50, 50);
-    //             //     }
-                
-    //             //     // Create video track
-    //             //     const videoTrack = canvas.captureStream().getVideoTracks()[0];
-                
-    //             //     // Create audio context
-    //             //     const audioContext = new AudioContext();
-    //             //     const gainNode = audioContext.createGain();
-    //             //     gainNode.gain.setValueAtTime(0.2, audioContext.currentTime); // Lower volume
-                
-    //             //     const dst = audioContext.createMediaStreamDestination();
-    //             //     gainNode.connect(dst);
-                
-    //             //     // Function to play a short beep every 5 seconds
-    //             //     const playBeep = () => {
-    //             //         const oscillator = audioContext.createOscillator();
-    //             //         oscillator.type = "sine"; // Smooth beep
-    //             //         oscillator.frequency.setValueAtTime(220, audioContext.currentTime); // Lower frequency beep
-    //             //         oscillator.connect(gainNode);
-    //             //         oscillator.start();
-    //             //         setTimeout(() => {
-    //             //             oscillator.stop();
-    //             //         }, 500); // Beep lasts for 500ms
-    //             //     };
-                
-    //             //     // Play beep every 5 seconds
-    //             //     setInterval(playBeep, 5000);
-                
-    //             //     // Start with an initial beep
-    //             //     playBeep();
-                
-    //             //     const audioTrack = dst.stream.getAudioTracks()[0];
-                
-    //             //     return new MediaStream([videoTrack, audioTrack]);
-    //             // };
-    //             const mockStream = await navigator.mediaDevices.getUserMedia({
-    //                 audio: true,
-    //                 video: true,
-    //             });
-                
-    //             console.log(`Incoming Call`, id, email, offer);
-    //             const peerConnection = peer.getPeer();
-    //             if(!peerConnection){
-    //                 return;
-    //             }
-    //             peerConnection.ontrack = (event) => {
-    //                 console.log("Callee received remote track:", event);
-    //                 const [incomingStream] = event.streams;
-    //                 if (incomingStream) {
-    //                     console.log("Setting remote stream for callee:", incomingStream);
-    //                     setRemoteStream(incomingStream);
-                        
-    //                     if (videoRef.current) {
-    //                         videoRef.current.srcObject = incomingStream;
-    //                         videoRef.current.play().catch(err => 
-    //                             console.error("Error playing remote video:", err)
-    //                         );
-    //                     }
-    //                 }
-    //             };
-    //             mockStream.getTracks().forEach((track) => {
-    //                 console.log("tracks from incomming call",track)
-    //                 console.log("pe",peerConnection)
-    //                 peerConnection?.addTrack(track,mockStream);
-    //             });
-    //             const ans = await peer.getAnswer(offer);
-    //             peerConnection?.addEventListener("icecandidate", (event) => {
-    //                 if (event.candidate) {
-    //                     // console.log("Sending ICE candidate from callee:", event.candidate);
-    //                     socket?.emit("ice-candidate", {
-    //                         candidate: event.candidate,
-    //                         to: remoteUser?.id, // Sending ICE candidate to the caller
-    //                     });
-    //                 }
-    //             });
-    //             // const mockStream = createMockStream();
-    //             setMyStream(mockStream);
-    //             setIsStart(true)
-    //             setIsPlaying(true)
-    //             setMessages([])
-    //             peerConnection?.addEventListener("icecandidate", (event) => {
-    //                 if (event.candidate) {
-    //                     // console.log("Sending ICE candidate:", event.candidate);
-    //                     socket?.emit("ice-candidate", { candidate: event.candidate, to: remoteUser?.id });
-    //                 }else{
-    //                     console.log("No ICE candidate found");  
-    //                     console.log(event)
-    //                 }
-    //             });
-                
-    
-    //             // sendStreams();
-                
-    //             // getTracks();
-    //             // console.log("peer connection",peerConnection)
-    //             // if (peerConnection) {
-    //             //     peerConnection.ontrack = (event) => {
-    //             //         console.log("incomming track",event)
-    //             //         if (videoRef.current) {
-    //             //             videoRef.current.srcObject = new MediaStream([event.track]);
-    //             //             videoRef.current.play();
-    //             //         }
-    //             //     };
-    //             // }
-    //             socket?.emit("call:accepted", { to: id, ans,nflag });
-    //             setIspeer(false);
-    //         } catch (error) {
-    //             console.error("Error handling incoming call:", error);
-    //         }
-    //     },
-    //     [socket,remoteUser]
-    // );
     const handleIncommingCall = useCallback(
     async ({ id, offer, email}: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
         console.log("step 6 done incoming call", id, offer, email);
@@ -782,46 +540,6 @@ function Room() {
     },
     [socket, remoteUser]
 );
-
-    // const sendStreams = useCallback(() => {
-    //     if (!myStream) {
-    //         console.warn("myStream is null. Cannot send tracks.");
-    //         return;
-    //     }
-    //     console.log("Local stream tracks:", myStream?.getTracks());
-    //     const peerConnection = peer.getPeer();
-    //     if (!peerConnection) {
-    //         console.warn("PeerConnection is not available.");
-    //         return;
-    //     }
-    
-    //     const senders = peerConnection.getSenders();
-    
-    //     myStream.getTracks().forEach(track => {
-    //         // Check if the track is already added
-    //         const trackAlreadyAdded = senders.some(sender => sender.track === track);
-    //         if (!trackAlreadyAdded) {
-    //             console.log(`Adding ${track.kind} track...`);
-    //             peerConnection.addTrack(track, myStream);
-    //         } else {
-    //             console.warn(`Track already added: ${track.kind}`);
-    //         }
-    //     });
-    
-    //     console.log("All tracks sent:", myStream.getTracks());
-    // }, [myStream]);
-    // useEffect(()=>{
-    //     const peerConnection = peer.getPeer();
-    //     if (peerConnection) {
-    //         peerConnection.ontrack = (event) => {
-    //             console.log("use effect track",event)
-    //             if (videoRef.current) {
-    //                 videoRef.current.srcObject = new MediaStream([event.track]);
-    //                 videoRef.current.play();
-    //             }
-    //         };
-    //     }
-    // },[peer])
     
     const sendStreams = useCallback(() => {
         if (!myStream) {
@@ -851,62 +569,7 @@ function Room() {
         console.log("All tracks sent:", myStream.getTracks());
     }, [myStream]);
 
-    // const remoteVideoRef = useRef<HTMLVideoElement>(null);
-    // useEffect(() => {
-    //     console.log("Remote stream changed:", remoteStream);
-    //     console.log("remote video ref",remoteVideoRef.current)
-    //     if (remoteStream && remoteVideoRef.current) {
-    //         console.log("Attaching remote stream to video element...");
-    //         remoteVideoRef.current.srcObject = remoteStream;
-    //     }
-    // }, [remoteStream]);
     
-    // const handleCallAccepted = useCallback(
-    //     async ({ id, ans, email,nflag }: { id: string; ans: RTCSessionDescriptionInit; email: string ; nflag:boolean }) => {
-    //         console.log("Step 7: Call accepted", id, ans, email);
-    
-    //         try {
-    //             const signalingState = peer.getPeer()?.signalingState;
-    //             console.log("Current signaling state:", signalingState);
-    
-    //             // if (signalingState !== "have-local-offer") {
-    //             //     console.warn(
-    //             //         "Cannot set local description. Expected signaling state 'have-local-offer', got:",
-    //             //         signalingState
-    //             //     );
-    //             //     return;
-    //             // }
-    
-    //             // Set the remote description
-    //             await peer.setLocalDescription(new RTCSessionDescription(ans));
-    
-    //             console.log("Call accepted and remote description set successfully:", id, email);
-    //             console.log("Local Description:", peer.getPeer()?.localDescription);
-    //             console.log("Remote Description:", peer.getPeer()?.remoteDescription);
-    //             setIsStart(true)
-    //             // negoFn()
-    //             setIspeer(false);
-
-    //             // if(nflag) handleNegoNeeded()
-    //             // getTracks();
-    //             // const peerConnection = peer.getPeer();
-    //             // console.log("peer connection",peerConnection)
-    //             // if (peerConnection) {
-    //             //     peerConnection.ontrack = (event) => {
-    //             //         console.log("call accepted track",event)
-    //             //         if (videoRef.current) {
-    //             //             videoRef.current.srcObject = new MediaStream([event.track]);
-    //             //             videoRef.current.play();
-    //             //         }
-    //             //     };
-    //             // }
-    //         } catch (error) {
-    //             console.error("Error handling call accepted:", error);
-    //             socket?.emit("error:call");
-    //         }
-    //     },
-    //     [ myStream]
-    // );
     const handleCallAccepted = useCallback(
     async ({ id, ans, email }: { id: string; ans: RTCSessionDescriptionInit; email: string}) => {
         console.log("Step 7: Call accepted", id, ans, email);
@@ -1078,120 +741,11 @@ function Room() {
     }, [peer]);
     
 
-    // useEffect(() => {
-    //     if (!myStream) {
-    //         console.warn("myStream is null. Cannot send tracks.");
-    //         return;
-    //     }
-    
-    //     const peerConnection = peer.getPeer();
-    //     if (!peerConnection) {
-    //         console.warn("PeerConnection is not available.");
-    //         return;
-    //     }
-    
-    //     const senders = peerConnection.getSenders();
-    
-    //     // Remove tracks that are no longer in the stream
-    //     senders.forEach((sender) => {
-    //         if (sender.track && !myStream.getTracks().includes(sender.track)) {
-    //             peerConnection.removeTrack(sender);
-    //         }
-    //     });
-    
-    //     // Add new tracks if they are not already added
-    //     for (const track of myStream.getTracks()) {
-    //         const trackAlreadyAdded = senders.some((sender) => sender.track === track);
-    //         if (!trackAlreadyAdded) {
-    //             peerConnection.addTrack(track, myStream);
-    //         }
-    //     }
-    // }, [myStream, peer]);
-    
-    
-    // useEffect(() => {
-    //     console.log("Remote Stream:", remoteStream);
-    //     const peerConnection = peer.getPeer();
-    //     peerConnection?.addEventListener("track", (ev) => {
-    //         const [incomingStream] = ev.streams;
-    //         console.log("Track event fired. Incoming stream:", incomingStream);
-    //     });
-        
-    //     if (remoteStream) {
-    //         remoteStream.getTracks().forEach((track) =>
-    //             console.log(`Track kind: ${track.kind}, enabled: ${track.enabled}`)
-    //         );
-    //     }
-    // }, [remoteStream,peer]);
-    
-    // useEffect(() => {
-    //     getTracks()
-    // }, [getTracks]);
-
-    // useEffect(() => {
-    //     if (myStream) {
-    //         console.log("My Stream Details:");
-    //         console.log("ID:", myStream.id);
-    //         console.log("Active:", myStream.active);
-    //         console.log("Tracks:");
-    //         myStream.getTracks().forEach((track) => {
-    //             console.log(`Track Kind: ${track.kind}`);
-    //             console.log(`Track ID: ${track.id}`);
-    //             console.log(`Track Enabled: ${track.enabled}`);
-    //             console.log(`Track Muted: ${track.muted}`);
-    //             console.log(`Track ReadyState: ${track.readyState}`);
-    //             console.log(`Settings:`, track.getSettings());
-    //             console.log(`Capabilities:`, track.getCapabilities());
-    //         });
-    //     } else {
-    //         console.log("No My Stream available.");
-    //     }
-    // }, [myStream]);
-    
-    // useEffect(() => {
-    //     if (remoteStream) {
-    //         console.log("Remote Stream Details:");
-    //         console.log("ID:", remoteStream.id);
-    //         console.log("Active:", remoteStream.active);
-    //         console.log("Tracks:");
-    //         remoteStream.getTracks().forEach((track) => {
-    //             console.log(`Track Kind: ${track.kind}`);
-    //             console.log(`Track ID: ${track.id}`);
-    //             console.log(`Track Enabled: ${track.enabled}`);
-    //             console.log(`Track Muted: ${track.muted}`);
-    //             console.log(`Track ReadyState: ${track.readyState}`);
-    //             console.log(`Settings:`, track.getSettings());
-    //             console.log(`Capabilities:`, track.getCapabilities());
-    //         });
-    //     } else {
-    //         console.log("No Remote Stream available.");
-    //     }
-    // }, [remoteStream]);
-    
-
     const handleNegoFinalDone = useCallback(() => {
         console.log("step 12 done negotiation final done");
         getTracks()
         setIsPlaying(true);
     }, [getTracks]);
-    // const handleIceCandidate = useCallback(({ candidate }: { candidate: RTCIceCandidateInit }) => {
-    //     // console.log("Received ICE candidate:", cand  idate);
-        
-    //     const peerConnection = peer.getPeer();
-    //     if (!peerConnection) {
-    //         console.warn("PeerConnection is not available.");
-    //         return;
-    //     }
-    
-    //     // 📌 Ensure remote description is set before adding candidates
-    //     if (peerConnection.remoteDescription) {
-    //         peerConnection.addIceCandidate(new RTCIceCandidate(candidate))
-    //             .then(() => console.log("ICE candidate added successfully."))
-    //             .catch((err) => console.error("Error adding ICE candidate:", err));
-    //     } else {
-    //         console.warn("Remote description not set yet. Delaying ICE candidate.");
-    //     }
-    // }, [socket]);
     const handleIceCandidate = useCallback(({ candidate }: { candidate: RTCIceCandidateInit }) => {
     const peerConnection = peer.getPeer();
     if (!peerConnection) {
@@ -1253,35 +807,7 @@ function Room() {
     },[socket,user])
 
 
-    // const handleDisconnect = ()=>{
-    //     const stop = localStorage.getItem("stop")
-    //     console.log("stop",stop)
-    //     if(stop === "false"){
-    //         localStorage.setItem("stop","true")
-    //         peer.disconnect()
-    //         toast.success("Stopped the call")
-    //         console.log("disconnect fn")
-    //         if (videoRef.current) {
-    //             videoRef.current.srcObject = null;
-    //         }
-    //         const room = localStorage.getItem("room")
-    //         socket?.emit("leave:room",{room})
-    //         localStorage.removeItem("num")
-    //         localStorage.removeItem("room")
-    //         setMyStream(null)
-    //         setRemoteStream(null)
-    //         setRemoteUser(null)
-    //         setIsStart(false)   
-    //         setIsPlaying(false)
-    //         setIspeer(true)
-    //         setMessages([
-    //             { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
-    //             { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
-    //             { text: "Yes, let's start!", time: "10:31 AM", sender: 'remote' },
-    //             { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
-    //         ]);
-    //     }
-    // }
+
     const handleDisconnect = useCallback(() => {
         const stop = localStorage.getItem("stop");
         console.log("Disconnect handler called, stop flag:", stop);
@@ -1373,80 +899,80 @@ function Room() {
     }, [handleSkipFn]);
 
     useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-        console.log("Page about to unload/reload, cleaning up...");
-        
-        const room = localStorage.getItem("room");
-        const currentRemoteUser = remoteUser; 
-        
-        localStorage.removeItem("room");
-        localStorage.removeItem("num");
-        localStorage.setItem("skip", "false");
-        localStorage.setItem("stop", "false");
-        
-        if (myStream) {
-            myStream.getTracks().forEach(track => {
-                try {
-                    track.stop();
-                } catch (error) {
-                    console.error("Error stopping track:", error);
-                }
-            });
-        }
-        
-        if (remoteStream) {
-            remoteStream.getTracks().forEach(track => {
-                try {
-                    track.stop();
-                } catch (error) {
-                    console.error("Error stopping remote track:", error);
-                }
-            });
-        }
-        
-        if (videoRef.current) {
-            videoRef.current.srcObject = null;
-        }
-        if (myVideoRef.current) {
-            myVideoRef.current.srcObject = null;
-        }
-        
-        try {
-            peer.disconnect();
-        } catch (error) {
-            console.error("Error disconnecting peer:", error);
-        }
-        
-        if (currentRemoteUser && room && socket?.connected) {
-            try {
-                socket.emit("browser:closing", {
-                    user: user?.email,
-                    remote: currentRemoteUser.id,
-                    room: room
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            console.log("Page about to unload/reload, cleaning up...");
+            
+            const room = localStorage.getItem("room");
+            const currentRemoteUser = remoteUser; 
+            
+            localStorage.removeItem("room");
+            localStorage.removeItem("num");
+            localStorage.setItem("skip", "false");
+            localStorage.setItem("stop", "false");
+            
+            if (myStream) {
+                myStream.getTracks().forEach(track => {
+                    try {
+                        track.stop();
+                    } catch (error) {
+                        console.error("Error stopping track:", error);
+                    }
                 });
-                
-                socket.emit("disconnect:call", {
-                    user: user?.email,
-                    remote: currentRemoteUser.id,
-                    room: room,
-                    isReload: true
-                });
-                
-                // Leave room
-                socket.emit("leave:room", { room });
-            } catch (error) {
-                console.error("Error notifying backend:", error);
             }
-        }
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    window.addEventListener('unload', handleBeforeUnload);
-    
-    return () => {
-        window.removeEventListener('beforeunload', handleBeforeUnload);
-        window.removeEventListener('unload', handleBeforeUnload);
-    };
-}, [isStart, remoteUser, user, myStream, remoteStream, socket]);
+            
+            if (remoteStream) {
+                remoteStream.getTracks().forEach(track => {
+                    try {
+                        track.stop();
+                    } catch (error) {
+                        console.error("Error stopping remote track:", error);
+                    }
+                });
+            }
+            
+            if (videoRef.current) {
+                videoRef.current.srcObject = null;
+            }
+            if (myVideoRef.current) {
+                myVideoRef.current.srcObject = null;
+            }
+            
+            try {
+                peer.disconnect();
+            } catch (error) {
+                console.error("Error disconnecting peer:", error);
+            }
+            
+            if (currentRemoteUser && room && socket?.connected) {
+                try {
+                    socket.emit("browser:closing", {
+                        user: user?.email,
+                        remote: currentRemoteUser.id,
+                        room: room
+                    });
+                    
+                    socket.emit("disconnect:call", {
+                        user: user?.email,
+                        remote: currentRemoteUser.id,
+                        room: room,
+                        isReload: true
+                    });
+                    
+                    // Leave room
+                    socket.emit("leave:room", { room });
+                } catch (error) {
+                    console.error("Error notifying backend:", error);
+                }
+            }
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        window.addEventListener('unload', handleBeforeUnload);
+        
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            window.removeEventListener('unload', handleBeforeUnload);
+        };
+    }, [isStart, remoteUser, user, myStream, remoteStream, socket]);
     
 
     useEffect(() => {
@@ -1462,20 +988,6 @@ function Room() {
         socket?.on("peer:negotiation:final:done", handleNegoFinalDone);
         socket?.on("ice:candidate", handleIceCandidate);
         socket?.on("user:disconnected:auto_skip", handleUserDisconnectedAutoSkip);
-    
-        // socket?.on("ice-candidate", async ({ candidate }) => {
-        //     try {
-        //         // console.log("Received ICE candidate:", candidate);
-        //         const peerConnection = peer.getPeer();
-        //         if (peerConnection) {
-        //             await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
-        //             // console.log("Added ICE candidate.");
-        //         }
-        //     } catch (error) {
-        //         console.error("Error adding ICE candidate:", error);
-        //     }
-        // });
-        // In the useEffect where you set up socket listeners, update the ice-candidate handler:
         socket?.on("ice-candidate", async ({ candidate }) => {
             try {
                 const peerConnection = peer.getPeer();
@@ -1537,139 +1049,135 @@ function Room() {
         handleError,
         handleDisconnect,
     ]);
-    return (
-        <div className="h-screen bg-gradient-to-b from-black to-zinc-900">
-            <div className="h-screen max-w-7xl mx-auto grid grid-cols-2 gap-4 p-4">
-                {/* Video and Controls */}
-                <div className="grid grid-rows-[0.83fr_0.17fr] gap-4">
-                    {/* Remote Video */}
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative">
-                        <div className="absolute top-2 left-2 px-3 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full">
-                            Remote User
-                        </div>
-                        <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-                        {videoRef ? (
-                            <video
-                                ref={videoRef}
-                                autoPlay
-                                muted={false}
-                                width="100%"
-                                height="100%"
-                            />
-                            ) : (
-                                <>
-                                    <VideoIcon className="h-40 w-40 text-zinc-700" />
-                                    <h1>{videoRef ? "Stream available" : "No stream"}</h1>
-                                </>
-                            )}
 
-                        </div>
-                    </div>
-                    {/* Controls */}
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden">
-                        <div className="flex items-center justify-center space-x-4 h-full">
-                        <Button 
-                            className={`relative group h-14 px-8 overflow-hidden transition-all duration-300 ${
-                            isStart ? 'bg-red-600 hover:bg-red-700' : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80'
-                            } text-white rounded-full`}
-                            onClick={handleStartStop}
-                        >
-                                <div className="relative flex items-center space-x-2">
-                                    {isPlaying ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
-                                    <span className="text-lg">{isPlaying ? 'Stop' : 'Start'}</span>
-                                </div>
-                            <div className="absolute inset-0 h-full w-full bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-                            </Button>
-            
-                        <Button 
-                            className={`relative group h-14 px-8 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden ${!isStart?"cursor-not-allowed":""}`}
-                            onClick={handleSkip}
-                            disabled={!isStart}
-                        >
-                                <div className="relative flex items-center space-x-2">
-                                    <SkipForward className="h-6 w-6" />
-                                    <span className="text-lg">Skip</span>
-                                </div>
-                            <div className="absolute inset-0 h-full w-full bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-                {/* Your Video and Chat */}
-                <div className="grid grid-rows-[0.60fr_0.40fr] gap-4">
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative">
-                        <div className="absolute top-2 left-2 px-3 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full">
-                            You
-                        </div>
-                        <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-                            {myStream  ? (
-                                <video
-                                // ref={(video) => {
-                                //     if (video) {
-                                //         video.srcObject = myStream; // Assign the MediaStream directly
-                                //         video.play().catch((err) =>
-                                //             console.error("Error playing video:", err)
-                                //         );
-                                //     }
-                                // }}
-                                ref={myVideoRef}
-                                autoPlay
-                                playsInline
-                                muted={false}
-                                width="100%"
-                                height="100%"
-                                style={{ backgroundColor: "black" }} 
-                                />
-                            ) : (
-                                <>
-                                <VideoIcon className="h-40 w-40 text-zinc-700" />
-                                </>
-                            )}
-                        </div>
-                    </div>
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex flex-col">
-                        <div className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
-                            <div className="space-y-4">
-                                {messages.map((msg, index) => (
-                        <div
-                            key={index}
-                            className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
-                        >
-                            <div
-                            className={`p-3 rounded-lg max-w-[80%] break-words ${
-                                msg.sender === 'user'
-                                ? '  text-white rounded-tr-none'
-                                : 'bg-zinc-800 text-white rounded-tl-none'
-                            }`}
-                            >
-                                            {msg.text}
-                                        </div>
-                                        <span className="text-xs text-zinc-500 mt-1">{msg.time}</span>
+    return (
+        <div className="h-screen bg-gradient-to-b from-black to-zinc-900 overflow-hidden">
+            <div className="h-full max-w-7xl mx-auto p-2 sm:p-4">
+                
+                <div className="h-full flex flex-col lg:grid lg:grid-cols-2 gap-3 sm:gap-4">
+                    
+                    <div className="flex flex-col lg:grid lg:grid-rows-[0.88fr_0.12fr] gap-3 sm:gap-4 order-1 flex-[3] lg:flex-none">
+                        
+                        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative flex-1 lg:h-full min-h-[280px] sm:min-h-[320px] lg:min-h-0">
+                            <div className="absolute top-3 left-3 px-3 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
+                                Remote User
+                            </div>
+                            <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
+                                {videoRef ? (
+                                    <video
+                                        ref={videoRef}
+                                        autoPlay
+                                        muted={false}
+                                        className="w-full h-full object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center text-zinc-400">
+                                        <VideoIcon className="h-16 w-16 sm:h-24 sm:w-24 lg:h-40 lg:w-40 text-zinc-700" />
+                                        <p className="text-sm sm:text-base lg:text-lg mt-3 lg:mt-4">No video stream</p>
                                     </div>
-                                ))}
-                                <div ref={messagesEndRef} />
+                                )}
                             </div>
                         </div>
-                        <form onSubmit={handleSendMessage} className="p-4 border-t border-zinc-800">
-                            <div className="flex space-x-2">
-                                <Input
-                                value={message}
-                                onChange={handleInputChange}
-                                placeholder="Type a message..."
-                                className={`bg-zinc-800 border-zinc-700 text-white ${!isStart?"cursor-not-allowed":""}`}
-                                disabled={!isStart}
-                                />
-                                <Button type="submit" className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-6 ${!isStart?"cursor-not-allowed":""}`} disabled={!isStart}>
-                                    Send
+                        
+                        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden shrink-0">
+                            <div className="flex items-center justify-center space-x-4 sm:space-x-6 h-full min-h-[50px] sm:min-h-[60px] lg:min-h-[80px] px-4">
+                                <Button 
+                                    className={`relative group h-10 sm:h-12 lg:h-14 px-4 sm:px-6 lg:px-10 overflow-hidden transition-all duration-300 ${
+                                        isStart ? 'bg-red-600 hover:bg-red-700' : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80'
+                                    } text-white rounded-full min-w-[80px] sm:min-w-[100px] lg:min-w-[140px]`}
+                                    onClick={handleStartStop}
+                                >
+                                    <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
+                                        {isStart ? <Pause className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" /> : <Play className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />}
+                                        <span className="text-xs sm:text-sm lg:text-base font-medium">{isStart ? 'Stop' : 'Start'}</span>
+                                    </div>
+                                </Button>
+                
+                                <Button 
+                                    className={`relative group h-10 sm:h-12 lg:h-14 px-4 sm:px-6 lg:px-10 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden min-w-[80px] sm:min-w-[100px] lg:min-w-[140px] ${!isStart ? "cursor-not-allowed opacity-50" : ""}`}
+                                    onClick={handleSkip}
+                                    disabled={!isStart}
+                                >
+                                    <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
+                                        <SkipForward className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
+                                        <span className="text-xs sm:text-sm lg:text-base font-medium">Skip</span>
+                                    </div>
                                 </Button>
                             </div>
-                        </form>
+                        </div>
+                    </div>
+                    
+                    <div className="flex flex-col lg:grid lg:grid-rows-[0.40fr_0.60fr] gap-3 sm:gap-4 order-2 flex-[2] lg:flex-none">
+                        
+                        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative h-24 sm:h-28 lg:h-full shrink-0">
+                            <div className="absolute top-2 left-2 px-2 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
+                                You
+                            </div>
+                            <div className="w-full h-full bg-zinc-800 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
+                                <div className="min-h-full flex items-center justify-center">
+                                    {myStream ? (
+                                        <video
+                                            ref={myVideoRef}
+                                            autoPlay
+                                            playsInline
+                                            muted={true}
+                                            className="w-full h-auto min-h-full object-cover"
+                                        />
+                                    ) : (
+                                        <VideoIcon className="h-6 w-6 sm:h-8 sm:w-8 lg:h-24 lg:w-24 text-zinc-700" />
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex flex-col flex-1 min-h-0 max-h-[200px] sm:max-h-[240px] lg:max-h-none">
+                            <div className="flex-1 p-2 sm:p-3 lg:p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent min-h-0">
+                                <div className="space-y-2 lg:space-y-3">
+                                    {messages.map((msg, index) => (
+                                        <div
+                                            key={index}
+                                            className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
+                                        >
+                                            <div
+                                                className={`p-2 rounded-lg max-w-[85%] lg:max-w-[80%] break-words text-xs sm:text-sm lg:text-base ${
+                                                    msg.sender === 'user'
+                                                        ? 'bg-[#00E8FF] text-white rounded-tr-none'
+                                                        : 'bg-zinc-800 text-white rounded-tl-none'
+                                                }`}
+                                            >
+                                                {msg.text}
+                                            </div>
+                                            <span className="text-xs text-zinc-500 mt-1">{msg.time}</span>
+                                        </div>
+                                    ))}
+                                    <div ref={messagesEndRef} />
+                                </div>
+                            </div>
+                            
+                            <form onSubmit={handleSendMessage} className="p-2 sm:p-3 lg:p-4 border-t border-zinc-800 bg-zinc-900/30 shrink-0">
+                                <div className="flex space-x-2">
+                                    <Input
+                                        value={message}
+                                        onChange={handleInputChange}
+                                        placeholder="Type a message..."
+                                        className={`bg-zinc-800 border-zinc-700 text-white text-xs sm:text-sm lg:text-base placeholder:text-zinc-500 h-8 sm:h-9 lg:h-10 ${!isStart ? "cursor-not-allowed opacity-50" : ""}`}
+                                        disabled={!isStart}
+                                    />
+                                    <Button 
+                                        type="submit" 
+                                        className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-3 sm:px-4 lg:px-6 text-xs sm:text-sm lg:text-base font-medium min-w-[50px] sm:min-w-[60px] lg:min-w-[70px] h-8 sm:h-9 lg:h-10 shrink-0 ${!isStart ? "cursor-not-allowed opacity-50" : ""}`} 
+                                        disabled={!isStart}
+                                    >
+                                        Send
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     );
-    
 }
 
 export default Room;

@@ -7,8 +7,11 @@ import { SocketProvider } from '../context/SocketProvider.tsx'
 import Login from './pages/Login.tsx'
 import SignUp from './pages/SignUp.tsx'
 import Room from './pages/Room.tsx'
+import { Toaster }from "sonner"
+
 createRoot(document.getElementById('root')!).render(
   <SocketProvider>
+    <Toaster/>
       <Router>
         <Routes>
           <Route path="/" element={<App />} />
