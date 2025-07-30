@@ -1,0 +1,7 @@
+1. handle browser reload
+2. handle browser close
+3. no prob if changes browser windows
+4. no prob if minimizes
+5. make it responsive 
+6. handle edge cases and errors
+7. home page button padding

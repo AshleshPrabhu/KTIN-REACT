@@ -35,9 +35,13 @@ function Home() {
             <p className="text-xl text-zinc-400 mb-8">
                 High-quality, secure video chat for everyone, anywhere in the world
             </p>
-            <Button variant={"ghost"} className="bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-6 py-3 text-lg rounded-lg" onClick={()=>navigate("/login")}>
+            <Button 
+                className="bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-8 py-2  text-lg font-semibold rounded-lg transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-[#00E8FF]/25" 
+                onClick={() => navigate("/login")}
+            >
                 Start Chatting Now
             </Button>
+
             </div>
 
             {/* Features */}
