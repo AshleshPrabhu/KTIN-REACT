@@ -3,7 +3,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import axios from "axios";
 import { Eye, EyeOff, Loader2, VideoIcon } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -13,6 +13,22 @@ function Login() {
     const [loading, setLoading] = useState(false)
     const [showPassword, setShowPassword] = useState(false);
     const navigate = useNavigate()
+    const getCurrentUser = useCallback(async () => {
+        const storedToken = localStorage.getItem('token');
+        const user = await axios.get("http://localhost:3000/api/v1/users/get", {
+            headers: {
+                Authorization: `Bearer ${storedToken}`,
+            },
+            withCredentials: true,
+        });
+        if (user.data.success) {
+            navigate("/home");
+            return;
+        }
+    }, []);
+    useEffect(()=>{
+        getCurrentUser()
+    },[getCurrentUser])
     const handleSubmit = async(e: React.FormEvent) => {
         try {
             e.preventDefault();

@@ -1,8 +1,28 @@
+import axios from "axios";
 import { Button } from "../../components/ui/button";
 import { VideoIcon, Users2, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect } from "react";
 import {  useNavigate } from 'react-router-dom';
 function Home() {
     const navigate = useNavigate()
+    const getCurrentUser = useCallback(async () => {
+        const storedToken = localStorage.getItem('token');
+        const user = await axios.get("http://localhost:3000/api/v1/users/get", {
+            headers: {
+                Authorization: `Bearer ${storedToken}`,
+            },
+            withCredentials: true,
+        });
+        if (user.data.success) {
+            navigate("/home");
+            return;
+        }
+    }, []);
+
+    useEffect(()=>{
+        getCurrentUser()
+    },[getCurrentUser])
+
     return (
         <div className="min-h-screen bg-gradient-to-b from-black to-zinc-900">
         {/* Navigation */}

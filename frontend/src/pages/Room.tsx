@@ -140,14 +140,11 @@ function Room() {
             }
             
             if (isStart) {
-                // STOPPING - Complete cleanup
                 console.log("Stopping call for user:", user.email);
                 
-                // Set flags immediately to prevent race conditions
                 localStorage.setItem("skip", "true");
                 localStorage.setItem("stop", "true");
                 
-                // Clean up media streams properly
                 if (myStream) {
                     myStream.getTracks().forEach(track => {
                         console.log(`Stopping ${track.kind} track`);
@@ -163,20 +160,16 @@ function Room() {
                     setRemoteStream(null);
                 }
                 
-                // Clean up video elements
                 if (videoRef.current) {
                     videoRef.current.srcObject = null;
-                    videoRef.current.load(); // Force video element to reset
+                    videoRef.current.load(); 
                 }
                 
-                // Disconnect peer connection
                 peer.disconnect();
                 
-                // Get current room and remote user before clearing
                 const room = localStorage.getItem("room");
                 const currentRemoteUser = remoteUser;
                 
-                // Reset all UI states
                 setIsStart(false);
                 setIsPlaying(false);
                 setIspeer(true);
@@ -188,11 +181,9 @@ function Room() {
                     { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
                 ]);
                 
-                // Clean up localStorage
                 localStorage.removeItem("num");
                 localStorage.removeItem("room");
                 
-                // Notify backend about disconnect
                 socket?.emit("disconnect:call", {
                     user: user.email,
                     remote: currentRemoteUser?.id,
@@ -200,7 +191,6 @@ function Room() {
                     isStop: true
                 });
                 
-                // Reset flags after a short delay to allow for proper cleanup
                 setTimeout(() => {
                     localStorage.setItem("skip", "false");
                     localStorage.setItem("stop", "false");
@@ -208,19 +198,15 @@ function Room() {
                 }, 500);
                 
             } else {
-                // STARTING - Fresh initialization
                 console.log("Starting call for user:", user.email);
                 
-                // Ensure clean state before starting
                 localStorage.setItem("skip", "false");
                 localStorage.setItem("stop", "false");
                 localStorage.removeItem("num");
                 localStorage.removeItem("room");
                 
-                // Clear any existing messages for fresh session
                 setMessages([]);
                 
-                // Ensure peer connection is properly initialized
                 const peerConnection = peer.getPeer();
                 if (!peerConnection) {
                     console.log("Initializing new peer connection for start");
@@ -253,7 +239,6 @@ function Room() {
         const currentSkipStatus = localStorage.getItem("skip");
         console.log("Current skip status:", currentSkipStatus);
         
-        // Only proceed if not already skipping
         if (currentSkipStatus !== "true") {
             console.log("Sending skip request...");
             const room = localStorage.getItem("room");
@@ -270,18 +255,15 @@ function Room() {
         
         console.log("Skip function called, current skip flag:", skip);
         
-        if (skip === "false" || skip === null) { // Also handle null case
+        if (skip === "false" || skip === null) { 
             console.log("Processing skip...");
             
-            // Set skip to true immediately to prevent duplicate calls
             localStorage.setItem("skip", "true");
             
-            // Clean up the current connection
             if (videoRef.current) {
                 videoRef.current.srcObject = null;
             }
             
-            // Stop media tracks before disconnecting
             if (myStream) {
                 myStream.getTracks().forEach(track => {
                     track.stop();
@@ -293,14 +275,11 @@ function Room() {
                 });
             }
             
-            // Disconnect peer connection
             peer.disconnect();
             
-            // Leave room
             socket?.emit("leave:room", { room });
             localStorage.removeItem("room");
             
-            // Reset all states
             setMyStream(null);
             setRemoteStream(null);
             setRemoteUser(null);
@@ -308,7 +287,6 @@ function Room() {
             setIsPlaying(false);
             setIspeer(true);
             
-            // Reset messages
             setMessages([
                 { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
                 { text: "I'm good, thanks! Ready for the chat?", time: "10:31 AM", sender: 'user' },
@@ -316,15 +294,13 @@ function Room() {
                 { text: "Great! I have some ideas to discuss", time: "10:32 AM", sender: 'user' },
             ]);
             
-            // Reinitialize peer connection and find new pair
             setTimeout(() => {
                 peer.init();
                 console.log("Peer reinitialized:", peer.getPeer());
                 
-                // Reset skip flag and find new pair
                 localStorage.setItem("skip", "false");
                 socket?.emit("add:queue", { ...user});
-            }, 1000); // Give some time for cleanup to complete
+            }, 1000); 
         } else {
             console.log("Skip already processed, ignoring duplicate call");
         }
@@ -377,7 +353,6 @@ function Room() {
                         setIsStart(true);
                         setIsPlaying(true);
                         
-                        // Update video element
                         if (videoRef.current) {
                             videoRef.current.srcObject = incomingStream;
                             videoRef.current.play().catch(err => 
@@ -396,20 +371,19 @@ function Room() {
                     // console.log("Remote User:", remoteUser);
                     // console.log("PeerConnection:", peerConnection);
 
-                // 📌 Emit ICE candidates to signaling server
+                //  Emit ICE candidates to signaling server
                 peerConnection.addEventListener("icecandidate", (event) => {
                     if (event.candidate) {
                         // console.log("Sending ICE candidate from caller:", event.candidate);
                         socket?.emit("ice-candidate", {
                             candidate: event.candidate,
-                            to: remoteUser.id, // Send it to the correct remote user
+                            to: remoteUser.id, 
                         });
                     } else {
                         console.log("No ICE candidate generated.");
                     }
                 });
 
-                // Create offer, set local description, and send to receiver
                 const offer = await peer.getOffer();
                 setMyStream(stream);
                 setMessages([])
@@ -422,7 +396,6 @@ function Room() {
                         const canvas = document.createElement("canvas");
                         canvas.width = 640;
                         canvas.height = 480;
-                        // Draw something on the canvas
                         const ctx = canvas.getContext("2d");
                         if (ctx) {
                             ctx.fillStyle = "green";
@@ -431,16 +404,13 @@ function Room() {
                             ctx.font = "30px Arial";
                             ctx.fillText("Mock Stream", 50, 50);
                         }
-                        // Get the video track from the canvas
                         const videoTrack = canvas.captureStream().getVideoTracks()[0];
-                        // Create an audio track with silence
                         const audioContext = new AudioContext();
                         const oscillator = audioContext.createOscillator();
                         const dst = audioContext.createMediaStreamDestination();
                         oscillator.connect(dst);
                         oscillator.start();
                         const audioTrack = dst.stream.getAudioTracks()[0];
-                        // Combine video and audio tracks into a MediaStream
                         return new MediaStream([videoTrack, audioTrack]);
                     };
                     const mockStream = createMockStream();
@@ -486,7 +456,6 @@ function Room() {
                 return;
             }
 
-            // Set up track handler BEFORE creating answer
             peerConnection.ontrack = (event) => {
                 console.log("Callee received remote track:", event);
                 const [incomingStream] = event.streams;
@@ -503,22 +472,17 @@ function Room() {
                 }
             };
 
-            // Add local tracks BEFORE creating answer
             mockStream.getTracks().forEach((track) => {
                 console.log("Adding track from callee:", track);
                 peerConnection.addTrack(track, mockStream);
             });
 
-            // Create answer
             const ans = await peer.getAnswer(offer);
             if (!ans) {
                 throw new Error("Failed to create answer");
             }
 
-            // Process any pending ICE candidates after setting remote description
             processPendingIceCandidates();
-
-            // Set up ICE candidate handling
             peerConnection.addEventListener("icecandidate", (event) => {
                 if (event.candidate) {
                     socket?.emit("ice-candidate", {
@@ -770,7 +734,6 @@ function Room() {
     }
 }, []);
 
-    // Add a function to process pending ICE candidates
     const processPendingIceCandidates = useCallback(() => {
         const peerConnection = peer.getPeer();
         if (peerConnection && peerConnection.remoteDescription && window.pendingIceCandidates) {
@@ -874,7 +837,6 @@ function Room() {
     const handleUserDisconnectedAutoSkip = useCallback(({ message, room, reason }: { message: string, room: string, reason: string }) => {
         console.log("User disconnected, auto-skipping:", message, reason);
         
-        // Show appropriate message based on reason
         switch (reason) {
             case "reload":
                 toast.info("Other user refreshed their page. Finding new partner...");
@@ -891,10 +853,9 @@ function Room() {
                 break;
         }
         
-        // Automatically trigger skip functionality
         setTimeout(() => {
             handleSkipFn({ room });
-        }, 1000); // Small delay to show the message
+        }, 1000);
         
     }, [handleSkipFn]);
 
