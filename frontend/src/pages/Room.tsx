@@ -38,7 +38,7 @@ function Room() {
         }
     }, [token]);
 
-    const [isPlaying, setIsPlaying] = useState(false);
+    // const [isPlaying, setIsPlaying] = useState(false);
     
     const [isStart, setIsStart] = useState(false);
     const [ispeer, setIspeer] = useState(true)
@@ -134,7 +134,7 @@ function Room() {
             
             if (isStart) {
                 // console.log("Stopping call for user:", user.email);
-                
+                toast.success("stopping calls ...")
                 localStorage.setItem("skip", "true");
                 localStorage.setItem("stop", "true");
                 
@@ -164,7 +164,7 @@ function Room() {
                 const currentRemoteUser = remoteUser;
                 
                 setIsStart(false);
-                setIsPlaying(false);
+                // setIsPlaying(false);
                 setIspeer(true);
                 setRemoteUser(null);
                 setMessages([
@@ -192,7 +192,7 @@ function Room() {
                 
             } else {
                 // console.log("Starting call for user:", user.email);
-                
+                toast.info("started call , finding pair ...")
                 localStorage.setItem("skip", "false");
                 localStorage.setItem("stop", "false");
                 localStorage.removeItem("num");
@@ -218,7 +218,7 @@ function Room() {
             localStorage.setItem("skip", "false");
             localStorage.setItem("stop", "false");
             setIsStart(false);
-            setIsPlaying(false);
+            // setIsPlaying(false);
             setIspeer(true);
         }
     };
@@ -228,7 +228,7 @@ function Room() {
     const handleSkip = useCallback((e: HandleSkipEvent) => {
         // console.log("Skip button clicked", user);
         e.preventDefault();
-        
+        toast.success("skipping to next....")
         const currentSkipStatus = localStorage.getItem("skip");
         // console.log("Current skip status:", currentSkipStatus);
         
@@ -277,7 +277,7 @@ function Room() {
             setRemoteStream(null);
             setRemoteUser(null);
             setIsStart(false);
-            setIsPlaying(false);
+            // setIsPlaying(false);
             setIspeer(true);
             
             setMessages([
@@ -302,6 +302,7 @@ function Room() {
 
     const handleNewPair = useCallback(({ id, email, room, num }: { id: string, email: string, room: string, num: number}) => {
         // console.log("step 3 done new pair with remote user", id, email, room, num);
+        toast.success("pair found")
         let existingNum = localStorage.getItem("num");
         if (!existingNum) {
             localStorage.setItem("num", num.toString());
@@ -311,7 +312,7 @@ function Room() {
         socket?.emit("room:join", { room, remoteUser:newRemoteUser, email: user?.email, peerEmail: email, num: existingNum ? parseInt(existingNum) : num });
     }, [socket, user]);
     
-    const handleAddUser = useCallback(({ email, socketId }: { email: string, socketId: string}) => {
+    const handleAddUser = useCallback(({ email }: { email: string, socketId: string}) => {
         // setSocketUser({ email, socketId });
         // console.log("step 2 done adding user",email,socketId)
         socket?.emit("find:pair", {email});
@@ -344,7 +345,7 @@ function Room() {
                         // console.log("Setting remote stream for caller:", incomingStream);
                         setRemoteStream(incomingStream);
                         setIsStart(true);
-                        setIsPlaying(true);
+                        // setIsPlaying(true);
                         
                         if (videoRef.current) {
                             videoRef.current.srcObject = incomingStream;
@@ -424,16 +425,16 @@ function Room() {
             }
         }
     }, [socket,remoteUser]);
-    const handleUserJoin = useCallback(({ message, participants, num, remoteUser,room} : { message: string, participants: string[],num:number,remoteUser:{id:string,email:string},room:string }) => {
+    const handleUserJoin = useCallback(({ num, remoteUser, room} : { message: string, participants: string[], num: number, remoteUser: {id: string, email: string}, room: string }) => {
         try {
             // console.log("step 5 done user join", message, participants,num);
             // console.log("num",num)  
-            localStorage.setItem("room",room)
-            handleCallUser(num,remoteUser);
+            localStorage.setItem("room", room)
+            handleCallUser(num, remoteUser);
         } catch (error) {
             socket?.emit("error:call")
         }
-    }, [handleCallUser]);
+    }, [handleCallUser, socket]);
     const handleIncommingCall = useCallback(
     async ({ id, offer, email}: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
         // console.log("step 6 done incoming call", id, offer, email);
@@ -487,7 +488,7 @@ function Room() {
 
             setMyStream(mockStream);
             setIsStart(true);
-            setIsPlaying(true);
+            // setIsPlaying(true);
             setMessages([]) 
             socket?.emit("call:accepted", { to: id, ans });
             setIspeer(false);
@@ -528,7 +529,7 @@ function Room() {
 
     
     const handleCallAccepted = useCallback(
-    async ({ id, ans, email }: { id: string; ans: RTCSessionDescriptionInit; email: string}) => {
+    async ({ ans }: { id: string; ans: RTCSessionDescriptionInit; email: string}) => {
         // console.log("Step 7: Call accepted", id, ans, email);
 
         try {
@@ -622,7 +623,7 @@ function Room() {
     }, [negoFn]);
     
     const handleNegoNeedIncomming = useCallback(
-        async ({ id, offer, email }: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
+        async ({ id, offer }: { id: string; offer: RTCSessionDescriptionInit; email: string }) => {
             // console.log("step 9 done negotiation incom needed",offer);
             const ans = await peer.getAnswer(offer)
             // console.log(email)
@@ -701,7 +702,7 @@ function Room() {
     const handleNegoFinalDone = useCallback(() => {
         // console.log("step 12 done negotiation final done");
         getTracks()
-        setIsPlaying(true);
+        // setIsPlaying(true);
     }, [getTracks]);
     const handleIceCandidate = useCallback(({ candidate }: { candidate: RTCIceCandidateInit }) => {
     const peerConnection = peer.getPeer();
@@ -751,7 +752,7 @@ function Room() {
         setRemoteStream(null)
         setRemoteUser(null)
         setIsStart(false)   
-        setIsPlaying(false)
+        // setIsPlaying(false)
         setIspeer(true)
         setMessages([
             { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
@@ -803,7 +804,7 @@ function Room() {
             
             setRemoteUser(null);
             setIsStart(false);
-            setIsPlaying(false);
+            // setIsPlaying(false);
             setIspeer(true);
             setMessages([
                 { text: "Hey! How are you?", time: "10:30 AM", sender: 'remote' },
@@ -827,7 +828,7 @@ function Room() {
         console.log("videoRef")
         console.log(videoRef)
     },[videoRef])
-    const handleUserDisconnectedAutoSkip = useCallback(({ message, room, reason }: { message: string, room: string, reason: string }) => {
+    const handleUserDisconnectedAutoSkip = useCallback(({ room, reason }: { message: string, room: string, reason: string }) => {
         // console.log("User disconnected, auto-skipping:", message, reason);
         
         switch (reason) {
@@ -853,7 +854,7 @@ function Room() {
     }, [handleSkipFn]);
 
     useEffect(() => {
-        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        const handleBeforeUnload = () => {
             // console.log("Page about to unload/reload, cleaning up...");
             
             const room = localStorage.getItem("room");
