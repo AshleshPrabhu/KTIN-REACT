@@ -14,7 +14,7 @@ declare global {
 }
 
 const prisma = new PrismaClient();
-const emailRegex = /^[a-zA-Z0-9._%+-]+\.?\d{3}[a-zA-Z]+\d{3}@nitk\.edu\.in$/;
+// const emailRegex = /^[a-zA-Z0-9._%+-]+\.?\d{3}[a-zA-Z]+\d{3}@nitk\.edu\.in$/;
 const userSignUp = async(req:Request,res:Response)=>{
     try {
         const { name, password, email } = await req.body
@@ -27,14 +27,14 @@ const userSignUp = async(req:Request,res:Response)=>{
                 });
         }
         // validate email
-        if (!emailRegex.test(email)) {
-            return res
-                .status(400)
-                .json({ 
-                    message: "Invalid email format" ,
-                    success:false
-                });
-        }
+        // if (!emailRegex.test(email)) {
+        //     return res
+        //         .status(400)
+        //         .json({ 
+        //             message: "Invalid email format" ,
+        //             success:false
+        //         });
+        // }
 
         //check for existing user with email
         const existingUser = await prisma.user.findUnique({
