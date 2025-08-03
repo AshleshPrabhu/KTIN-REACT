@@ -15,10 +15,12 @@ const emailToSocketIdMap = new Map<string, string>();
 const socketidToEmailMap = new Map<string, string>();
 
 const server = http.createServer(app);
+const allowedOrigins = ['http://localhost:5173','https://ktin-react.vercel.app','https://vercel.com/ashlesh-prabhus-projects/ktin-react/9AYezZu5ymXRCCCE16x7iraAbNrW'];
 const io = new Server(server, {
     pingTimeout: 60000,
     cors: {
-        origin: "*"
+        origin: allowedOrigins,
+        credentials:true
     },
 });
 

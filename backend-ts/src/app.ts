@@ -4,7 +4,7 @@ import cors from 'cors'
 const app = express();
 
 // for cors 
-const allowedOrigins = ['http://localhost:5173','https://ktin-react.vercel.app'];
+const allowedOrigins = ['http://localhost:5173','https://ktin-react.vercel.app','https://vercel.com/ashlesh-prabhus-projects/ktin-react/9AYezZu5ymXRCCCE16x7iraAbNrW'];
 
 app.use(cors({
     origin: (origin, callback) => {
