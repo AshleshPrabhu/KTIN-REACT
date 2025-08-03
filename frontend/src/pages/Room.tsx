@@ -64,21 +64,31 @@ function Room() {
         scrollToBottom();
     }, [messages]);
     const getCurrentUser = useCallback(async () => {
-        const storedToken = localStorage.getItem('token');
-        const backendUrl = import.meta.env.VITE_BACKEND_URL || "https://ktin-backend-production.up.railway.app";
-        const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
-            headers: {
-                Authorization: `Bearer ${storedToken}`,
-            },
-            withCredentials: true,
-        });
-        if (!user.data.success) {
-            toast.error("try again");
+        try {
+            const storedToken = localStorage.getItem('token');
+            const backendUrl = import.meta.env.VITE_BACKEND_URL || "https://ktin-backend-production.up.railway.app";
+            console.log('Making API request to:', `${backendUrl}/api/v1/users/get`);
+            
+            const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
+                headers: {
+                    Authorization: `Bearer ${storedToken}`,
+                },
+                withCredentials: true,
+            });
+            
+            if (!user.data.success) {
+                toast.error("try again");
+                navigate("/login");
+                return;
+            }
+            setUser(user.data.user);
+        } catch (error: any) {
+            console.error('API Error:', error);
+            console.error('Error response:', error.response);
+            toast.error("Failed to get user data");
             navigate("/login");
-            return;
         }
-        setUser(user.data.user);
-    }, []);
+    }, [navigate]);
     useEffect(() => {
         getCurrentUser();
     }, []);

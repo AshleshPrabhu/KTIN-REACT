@@ -17,30 +17,48 @@ const socketidToEmailMap = new Map<string, string>();
 const server = http.createServer(app);
 const io = new Server(server, {
     pingTimeout: 60000,
+    pingInterval: 25000,
+    transports: ['polling', 'websocket'],
     cors: {
-        origin: (origin, callback) => {
+        origin: function (origin, callback) {
+            console.log('Socket request origin:', origin);
+            
             // Allow requests with no origin
-            if (!origin) return callback(null, true);
+            if (!origin) {
+                console.log('Socket: No origin, allowing');
+                return callback(null, true);
+            }
             
             const allowedOrigins = [
                 'http://localhost:5173',
+                'http://localhost:3000', 
                 'https://ktin-react.vercel.app',
                 'https://vercel.com/ashlesh-prabhus-projects/ktin-react/9AYezZu5ymXRCCCE16x7iraAbNrW'
             ];
             
             // Allow if origin is in allowedOrigins
             if (allowedOrigins.includes(origin)) {
+                console.log('Socket: Origin in allowed list, allowing');
                 return callback(null, true);
             }
             
             // Allow any vercel.app subdomain
             if (origin.includes('.vercel.app')) {
+                console.log('Socket: Vercel app domain, allowing');
                 return callback(null, true);
             }
             
-            callback(null, false);
+            // Allow localhost with any port
+            if (origin.includes('localhost')) {
+                console.log('Socket: Localhost, allowing');
+                return callback(null, true);
+            }
+            
+            console.log('Socket: Temporarily allowing all origins for debugging');
+            callback(null, true); // Temporarily allow all for debugging
         },
-        credentials: true
+        credentials: true,
+        methods: ["GET", "POST"]
     },
 });
 
