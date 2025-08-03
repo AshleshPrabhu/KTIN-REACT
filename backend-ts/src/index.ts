@@ -20,45 +20,10 @@ const io = new Server(server, {
     pingInterval: 25000,
     transports: ['polling', 'websocket'],
     cors: {
-        origin: function (origin, callback) {
-            console.log('Socket request origin:', origin);
-            
-            // Allow requests with no origin
-            if (!origin) {
-                console.log('Socket: No origin, allowing');
-                return callback(null, true);
-            }
-            
-            const allowedOrigins = [
-                'http://localhost:5173',
-                'http://localhost:3000', 
-                'https://ktin-react.vercel.app',
-                'https://vercel.com/ashlesh-prabhus-projects/ktin-react/9AYezZu5ymXRCCCE16x7iraAbNrW'
-            ];
-            
-            // Allow if origin is in allowedOrigins
-            if (allowedOrigins.includes(origin)) {
-                console.log('Socket: Origin in allowed list, allowing');
-                return callback(null, true);
-            }
-            
-            // Allow any vercel.app subdomain
-            if (origin.includes('.vercel.app')) {
-                console.log('Socket: Vercel app domain, allowing');
-                return callback(null, true);
-            }
-            
-            // Allow localhost with any port
-            if (origin.includes('localhost')) {
-                console.log('Socket: Localhost, allowing');
-                return callback(null, true);
-            }
-            
-            console.log('Socket: Temporarily allowing all origins for debugging');
-            callback(null, true); // Temporarily allow all for debugging
-        },
+        origin: true, // Allow all origins for now
         credentials: true,
-        methods: ["GET", "POST"]
+        methods: ["GET", "POST"],
+        allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     },
 });
 
