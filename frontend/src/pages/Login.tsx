@@ -15,7 +15,7 @@ function Login() {
     const navigate = useNavigate()
     const getCurrentUser = useCallback(async () => {
         const storedToken = localStorage.getItem('token');
-        const user = await axios.get("http://localhost:3000/api/v1/users/get", {
+        const user = await axios.get("https://ktin-backend-production.up.railway.app/api/v1/users/get", {
             headers: {
                 Authorization: `Bearer ${storedToken}`,
             },
@@ -41,7 +41,7 @@ function Login() {
                 return
             }
             setLoading(true)
-            const response = await axios.post("http://localhost:3000/api/v1/users/login",{
+            const response = await axios.post("https://ktin-backend-production.up.railway.app/api/v1/users/login",{
                 email,
                 password
             })
