@@ -17,7 +17,7 @@ interface SocketProviderProps {
 
 export const SocketProvider: React.FC<SocketProviderProps> = (props) => {
     const socket = useMemo(() => {
-        const socketInstance = io("http://localhost:3000", {
+        const socketInstance = io("https://ktin-backend-production.up.railway.app/", {
             transports: ['websocket'],
         });
 
