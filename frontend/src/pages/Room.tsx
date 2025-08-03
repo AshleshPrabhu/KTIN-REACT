@@ -3,7 +3,7 @@ import { Input } from "../../components/ui/input";
 import { useSocket } from "../../context/SocketProvider";
 import peer from "../../service/peer";
 import axios from "axios";
-import { VideoIcon, Play, Pause, SkipForward, LogOut } from "lucide-react";
+import { VideoIcon, Play, Pause, SkipForward } from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 // import ReactPlayer from 'react-player';
