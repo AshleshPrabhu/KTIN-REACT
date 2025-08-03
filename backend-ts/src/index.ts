@@ -15,12 +15,32 @@ const emailToSocketIdMap = new Map<string, string>();
 const socketidToEmailMap = new Map<string, string>();
 
 const server = http.createServer(app);
-const allowedOrigins = ['http://localhost:5173','https://ktin-react.vercel.app','https://vercel.com/ashlesh-prabhus-projects/ktin-react/9AYezZu5ymXRCCCE16x7iraAbNrW'];
 const io = new Server(server, {
     pingTimeout: 60000,
     cors: {
-        origin: allowedOrigins,
-        credentials:true
+        origin: (origin, callback) => {
+            // Allow requests with no origin
+            if (!origin) return callback(null, true);
+            
+            const allowedOrigins = [
+                'http://localhost:5173',
+                'https://ktin-react.vercel.app',
+                'https://vercel.com/ashlesh-prabhus-projects/ktin-react/9AYezZu5ymXRCCCE16x7iraAbNrW'
+            ];
+            
+            // Allow if origin is in allowedOrigins
+            if (allowedOrigins.includes(origin)) {
+                return callback(null, true);
+            }
+            
+            // Allow any vercel.app subdomain
+            if (origin.includes('.vercel.app')) {
+                return callback(null, true);
+            }
+            
+            callback(null, false);
+        },
+        credentials: true
     },
 });
 

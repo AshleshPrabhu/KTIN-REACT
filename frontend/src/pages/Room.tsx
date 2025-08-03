@@ -3,7 +3,7 @@ import { Input } from "../../components/ui/input";
 import { useSocket } from "../../context/SocketProvider";
 import peer from "../../service/peer";
 import axios from "axios";
-import { VideoIcon, Play, Pause, SkipForward } from "lucide-react";
+import { VideoIcon, Play, Pause, SkipForward, LogOut } from "lucide-react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 // import ReactPlayer from 'react-player';
@@ -65,7 +65,8 @@ function Room() {
     }, [messages]);
     const getCurrentUser = useCallback(async () => {
         const storedToken = localStorage.getItem('token');
-        const user = await axios.get("https://ktin-backend-production.up.railway.app/api/v1/users/get", {
+        const backendUrl = import.meta.env.VITE_BACKEND_URL || "https://ktin-backend-production.up.railway.app";
+        const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
             headers: {
                 Authorization: `Bearer ${storedToken}`,
             },
