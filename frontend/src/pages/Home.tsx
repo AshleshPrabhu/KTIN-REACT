@@ -7,7 +7,7 @@ function Home() {
     const navigate = useNavigate()
     const getCurrentUser = useCallback(async () => {
         const storedToken = localStorage.getItem('token');
-        const backendUrl = import.meta.env.VITE_BACKEND_URL || "https://ktin-backend-production.up.railway.app";
+        const backendUrl = "https://ktin-react.onrender.com";
         const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
             headers: {
                 Authorization: `Bearer ${storedToken}`,

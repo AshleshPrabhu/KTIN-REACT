@@ -66,7 +66,7 @@ function Room() {
     const getCurrentUser = useCallback(async () => {
         try {
             const storedToken = localStorage.getItem('token');
-            const backendUrl = import.meta.env.VITE_BACKEND_URL || "https://ktin-backend-production.up.railway.app";
+            const backendUrl = "https://ktin-react.onrender.com";
             console.log('Making API request to:', `${backendUrl}/api/v1/users/get`);
             
             const user = await axios.get(`${backendUrl}/api/v1/users/get`, {

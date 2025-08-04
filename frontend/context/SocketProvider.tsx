@@ -17,7 +17,7 @@ interface SocketProviderProps {
 
 export const SocketProvider: React.FC<SocketProviderProps> = (props) => {
     const socket = useMemo(() => {
-        const socketUrl = import.meta.env.VITE_SOCKET_URL || "https://ktin-backend-production.up.railway.app";
+        const socketUrl = "https://ktin-react.onrender.com";
         console.log('Connecting to socket URL:', socketUrl);
         
         const socketInstance = io(socketUrl, {
