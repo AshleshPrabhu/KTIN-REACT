@@ -17,8 +17,9 @@ const socketidToEmailMap = new Map<string, string>();
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: {
-        origin: "*",
+        origin: ["https://ktin-react.vercel.app", "http://localhost:5173"],
         credentials: true,
+        methods: ["GET", "POST"],
     },
 });
 

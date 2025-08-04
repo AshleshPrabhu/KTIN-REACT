@@ -21,9 +21,13 @@ export const SocketProvider: React.FC<SocketProviderProps> = (props) => {
         console.log('Connecting to socket URL:', socketUrl);
         
         const socketInstance = io(socketUrl, {
-            transports: ['websocket'],
+            transports: ['polling', 'websocket'],
             withCredentials: true,
             autoConnect: true,
+            timeout: 30000,
+            reconnection: true,
+            reconnectionAttempts: 5,
+            reconnectionDelay: 1000,
         });
 
         // Add error handling
