@@ -42,7 +42,7 @@ class PeerService {
     private icecandidates: Set<string> | null = null;
 
     constructor() {
-        if (typeof window !== "undefined") {
+        if (typeof window !== 'undefined') {
             this.initializePeer();
         }
     }
@@ -50,16 +50,13 @@ class PeerService {
     private initializePeer(): void {
         this.disconnect(); // Ensure previous connection is closed before initializing a new one
         if (this.peer) {
-            console.warn("Peer was not null after disconnect! Fixing...");
+            console.warn('Peer was not null after disconnect! Fixing...');
             this.peer = null; // Force reset
         }
         this.peer = new RTCPeerConnection({
             iceServers: [
                 {
-                    urls: [
-                        "stun:stun.l.google.com:19302",
-                        "stun:global.stun.twilio.com:3478",
-                    ],
+                    urls: ['stun:stun.l.google.com:19302', 'stun:global.stun.twilio.com:3478'],
                 },
             ],
         });
@@ -75,7 +72,7 @@ class PeerService {
                     this.icecandidates.add(candidateStr);
                     // console.log("New ICE candidate:", event.candidate);
                 } else {
-                    console.log("Duplicate ICE candidate ignored.");
+                    console.log('Duplicate ICE candidate ignored.');
                 }
             }
         };
@@ -85,7 +82,7 @@ class PeerService {
         // };
 
         this.peer.oniceconnectionstatechange = () => {
-            console.log("ICE Connection State:", this.peer?.iceConnectionState);
+            console.log('ICE Connection State:', this.peer?.iceConnectionState);
         };
     }
     public init(): void {
@@ -93,31 +90,31 @@ class PeerService {
         // console.log("peer111",this.peer)
         // this.initializePeer();
         // console.log("peer11",this.peer)
-        console.log("Initializing new peer connection...");
-    
+        console.log('Initializing new peer connection...');
+
         // Ensure complete cleanup first
         // if (this.peer) {
-            this.disconnect();
+        this.disconnect();
         // }
         if (window.pendingIceCandidates) {
             window.pendingIceCandidates = [];
         }
-        
+
         // Small delay to ensure cleanup is complete
         setTimeout(() => {
             this.peer = null;
             this.icecandidates = null;
-            console.log("Peer before init:", this.peer);
+            console.log('Peer before init:', this.peer);
             this.initializePeer();
-            console.log("Peer after init:", this.peer);
+            console.log('Peer after init:', this.peer);
         }, 200);
     }
-    
+
     public disconnect(): void {
         if (!this.peer) return; // Avoid unnecessary operations if already disconnected
-    
-        console.log("Disconnecting current WebRTC connection...");
-    
+
+        console.log('Disconnecting current WebRTC connection...');
+
         try {
             // Stop and remove all senders (outgoing media)
             this.peer.getSenders().forEach((sender) => {
@@ -126,23 +123,23 @@ class PeerService {
                 }
                 this.peer?.removeTrack(sender);
             });
-    
+
             // Stop and remove all receivers (incoming media)
             this.peer.getReceivers().forEach((receiver) => {
                 receiver.track?.stop();
             });
-    
+
             // Stop all transceivers
             this.peer.getTransceivers().forEach((transceiver) => {
                 transceiver.receiver.track?.stop(); // Stop receiving tracks
                 transceiver.stop(); // Properly stop transceiver
             });
-            this.peer.getTransceivers().forEach(transceiver => {
+            this.peer.getTransceivers().forEach((transceiver) => {
                 if (transceiver.sender.track) {
                     transceiver.sender.track.stop();
                 }
             });
-    
+
             // Clear event listeners to prevent stale references
             this.peer.onicecandidate = null;
             this.peer.ontrack = null;
@@ -151,47 +148,48 @@ class PeerService {
             this.peer.onsignalingstatechange = null;
             this.peer.onicegatheringstatechange = null;
             this.peer.onnegotiationneeded = null;
-    
+
             // Close and reset the connection
             this.peer.close();
             this.peer = null;
             this.icecandidates?.clear(); // Clear stored ICE candidates
             this.icecandidates = null; // Reset completely
         } catch (error) {
-            console.error("Error while disconnecting peer:", error);
+            console.error('Error while disconnecting peer:', error);
         } finally {
-            console.log("WebRTC connection fully disconnected.");
+            console.log('WebRTC connection fully disconnected.');
             // this.init(); // Immediately reinitialize to ensure a fresh start
         }
     }
-    
 
     async addIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
         if (this.peer) {
             try {
-                console.log("Adding received ICE candidate:", candidate);
+                console.log('Adding received ICE candidate:', candidate);
                 await this.peer.addIceCandidate(new RTCIceCandidate(candidate));
             } catch (error) {
-                console.error("Error adding received ICE candidate:", error);
+                console.error('Error adding received ICE candidate:', error);
             }
         }
     }
 
-    async getAnswer(offer: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit | undefined> {
+    async getAnswer(
+        offer: RTCSessionDescriptionInit
+    ): Promise<RTCSessionDescriptionInit | undefined> {
         if (this.peer) {
             try {
                 // if (this.peer.signalingState !== "stable") {
                 //     console.warn("PeerConnection is not in a stable state. Resetting...");
                 //     this.initializePeer();
                 // }
-                console.log("Setting remote description with offer:", offer);
+                console.log('Setting remote description with offer:', offer);
                 await this.peer.setRemoteDescription(new RTCSessionDescription(offer));
                 const answer = await this.peer.createAnswer();
-                console.log("Answer created:", answer);
+                console.log('Answer created:', answer);
                 await this.peer.setLocalDescription(answer);
                 return this.peer.localDescription ?? undefined;
             } catch (error) {
-                console.error("Error creating answer:", error);
+                console.error('Error creating answer:', error);
             }
         }
     }
@@ -207,23 +205,31 @@ class PeerService {
     //     }
     // }
     async setLocalDescription(answer: RTCSessionDescriptionInit): Promise<void> {
-    if (this.peer) {
-        try {
-            // Check the current signaling state before setting remote description
-            console.log("Current signaling state before setting remote description:", this.peer.signalingState);
-            
-            if (this.peer.signalingState === "have-local-offer") {
-                console.log("Setting remote description with answer:", answer);
-                await this.peer.setRemoteDescription(new RTCSessionDescription(answer));
-                console.log("Remote description set successfully, new state:", this.peer.signalingState);
-            } else {
-                console.warn(`Cannot set remote description. Current state: ${this.peer.signalingState}, expected: have-local-offer`);
+        if (this.peer) {
+            try {
+                // Check the current signaling state before setting remote description
+                console.log(
+                    'Current signaling state before setting remote description:',
+                    this.peer.signalingState
+                );
+
+                if (this.peer.signalingState === 'have-local-offer') {
+                    console.log('Setting remote description with answer:', answer);
+                    await this.peer.setRemoteDescription(new RTCSessionDescription(answer));
+                    console.log(
+                        'Remote description set successfully, new state:',
+                        this.peer.signalingState
+                    );
+                } else {
+                    console.warn(
+                        `Cannot set remote description. Current state: ${this.peer.signalingState}, expected: have-local-offer`
+                    );
+                }
+            } catch (error) {
+                console.error('Error setting remote description:', error);
             }
-        } catch (error) {
-            console.error("Error setting remote description:", error);
         }
     }
-}
 
     async getOffer(): Promise<RTCSessionDescriptionInit | undefined> {
         if (this.peer) {
@@ -232,7 +238,7 @@ class PeerService {
                 await this.peer.setLocalDescription(offer);
                 return this.peer.localDescription ?? undefined;
             } catch (error) {
-                console.error("Error creating offer:", error);
+                console.error('Error creating offer:', error);
             }
         }
     }
@@ -243,8 +249,3 @@ class PeerService {
 }
 
 export default new PeerService();
-
-
-
-
-

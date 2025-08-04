@@ -5,3 +5,4 @@
 5. make it responsive 
 6. handle edge cases and errors
 7. home page button padding
+8. VIP -> GIVE STOP OPTION IF NO USER IN QUEUE AFTER ONE USER STOPS FOR OTHER USER

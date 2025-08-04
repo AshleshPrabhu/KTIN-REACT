@@ -1,37 +1,37 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import cors from 'cors'
+import cors from 'cors';
 const app = express();
 
-// for cors 
-const allowedOrigins = ['http://localhost:5173','https://ktin-react.vercel.app']
+// for cors
+const allowedOrigins = ['http://localhost:5173', 'https://ktin-react.vercel.app'];
 app.use(
     cors({
         origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-        } else {
-            callback(new Error("Not allowed by CORS"));
-        }
+            if (!origin || allowedOrigins.includes(origin)) {
+                callback(null, true);
+            } else {
+                callback(new Error('Not allowed by CORS'));
+            }
         },
         credentials: true,
-    }),
+    })
 );
 
 // allow json data to pass in api
-app.use(express.json({limit:"16kb"}))    
+app.use(express.json({ limit: '16kb' }));
 
 // parse the requests using urlencoded payload
-app.use(express.urlencoded({extended:true,limit:"16kb"}))  
+app.use(express.urlencoded({ extended: true, limit: '16kb' }));
 
 // store images in public folder
-app.use(express.static('public')); 
+app.use(express.static('public'));
 
 // allow cookies
-app.use(cookieParser()); 
+app.use(cookieParser());
 
-import userRouter from "./routes/user.route"
+import userRouter from './routes/user.route';
 
-app.use("/api/v1/users",userRouter)
+app.use('/api/v1/users', userRouter);
 
-export {app};
+export { app };
