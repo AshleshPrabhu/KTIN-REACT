@@ -20,10 +20,7 @@ const io = new Server(server, {
     pingInterval: 25000,
     transports: ['polling', 'websocket'],
     cors: {
-        origin: true, // Allow all origins for now
-        credentials: true,
-        methods: ["GET", "POST"],
-        allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+        origin: ['https://ktin-react.vercel.app', 'http://localhost:5173']
     },
 });
 
