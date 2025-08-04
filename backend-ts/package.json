@@ -4,10 +4,11 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
-    "build": "npm run clean && npm run db:generate && tsc",
+    "build": "npm run clean && npm run postinstall && run db:generate && npm install && tsc ",
     "clean": "rm -rf dist",
     "start": "node dist/index.js",
     "start:prod": "NODE_ENV=production node dist/index.js",
+    "postinstall": "npm install --save-dev @types/express @types/jsonwebtoken @types/bcryptjs @types/cookie-parser @types/cors @types/node @types/multer @types/cloudinary @types/express-rate-limit @types/socket.io",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
