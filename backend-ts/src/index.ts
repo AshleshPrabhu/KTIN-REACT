@@ -16,11 +16,9 @@ const socketidToEmailMap = new Map<string, string>();
 
 const server = http.createServer(app);
 const io = new Server(server, {
-    pingTimeout: 60000,
-    pingInterval: 25000,
-    transports: ['polling', 'websocket'],
     cors: {
-        origin: ['https://ktin-react.vercel.app', 'http://localhost:5173']
+        origin: "*",
+        credentials: true,
     },
 });
 
