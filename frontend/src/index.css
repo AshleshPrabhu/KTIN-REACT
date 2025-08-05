@@ -94,3 +94,42 @@
 .dot:nth-child(3) {
     animation-delay: 0.4s;
 }
+
+.mobile-video-container {
+    -webkit-overflow-scrolling: touch;
+    overflow: auto;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: #3f3f46 transparent;
+}
+
+.mobile-video-container video {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Add desktop-specific scroll styles */
+.video-container-desktop {
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #3f3f46 transparent;
+}
+
+.video-container-desktop::-webkit-scrollbar {
+    width: 6px;
+}
+
+.video-container-desktop::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.video-container-desktop::-webkit-scrollbar-thumb {
+    background: #3f3f46;
+    border-radius: 3px;
+}
+
+.video-container-desktop::-webkit-scrollbar-thumb:hover {
+    background: #52525b;
+}

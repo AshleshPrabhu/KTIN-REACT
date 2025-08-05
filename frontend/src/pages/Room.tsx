@@ -1136,35 +1136,39 @@ function Room() {
                         </div>
 
                         <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden shrink-0">
-                            <div className="flex items-center justify-center space-x-4 sm:space-x-6 h-full min-h-[50px] sm:min-h-[60px] lg:min-h-[80px] px-4">
+                            <div className="flex items-center justify-center space-x-3 sm:space-x-4 lg:space-x-6 h-full min-h-[60px] sm:min-h-[70px] lg:min-h-[80px] px-3 sm:px-4 lg:px-6">
+                                {/* Start/Stop Button */}
                                 <Button
-                                    className={`relative group h-10 sm:h-12 lg:h-14 px-4 sm:px-6 lg:px-10 overflow-hidden transition-all duration-300 ${
+                                    className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 overflow-hidden transition-all duration-300 ${
                                         isStart
                                             ? 'bg-red-600 hover:bg-red-700'
                                             : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80'
-                                    } text-white rounded-full min-w-[80px] sm:min-w-[100px] lg:min-w-[140px]`}
+                                    } text-white rounded-full min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0`}
                                     onClick={handleStartStop}
                                 >
                                     <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
                                         {isStart ? (
-                                            <Pause className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
+                                            <Pause className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
                                         ) : (
-                                            <Play className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
+                                            <Play className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
                                         )}
-                                        <span className="text-xs sm:text-sm lg:text-base font-medium">
+                                        <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
                                             {isStart ? 'Stop' : 'Start'}
                                         </span>
                                     </div>
                                 </Button>
 
+                                {/* Skip Button */}
                                 <Button
-                                    className={`relative group h-10 sm:h-12 lg:h-14 px-4 sm:px-6 lg:px-10 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden min-w-[80px] sm:min-w-[100px] lg:min-w-[140px] ${!isStart ? 'cursor-not-allowed opacity-50' : ''}`}
+                                    className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0 transition-all duration-300 ${
+                                        !isStart ? 'cursor-not-allowed opacity-50' : ''
+                                    }`}
                                     onClick={handleSkip}
                                     disabled={!isStart}
                                 >
                                     <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-                                        <SkipForward className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
-                                        <span className="text-xs sm:text-sm lg:text-base font-medium">
+                                        <SkipForward className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
+                                        <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
                                             Skip
                                         </span>
                                     </div>
@@ -1174,11 +1178,12 @@ function Room() {
                     </div>
 
                     <div className="flex flex-col lg:grid lg:grid-rows-[0.40fr_0.60fr] gap-3 sm:gap-4 order-2 flex-[2] lg:flex-none">
+                        
                         <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative h-24 sm:h-28 lg:h-full shrink-0">
                             <div className="absolute top-2 left-2 px-2 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
                                 You
                             </div>
-                            <div className="w-full h-full bg-zinc-800 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
+                            <div className="w-full h-full bg-zinc-800 mobile-video-container video-container-desktop scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
                                 <div className="min-h-full flex items-center justify-center">
                                     {myStream ? (
                                         <video
@@ -1186,7 +1191,24 @@ function Room() {
                                             autoPlay
                                             playsInline
                                             muted={true}
-                                            className="w-full h-auto min-h-full object-cover"
+                                            className="w-full h-auto min-h-full object-cover touch-manipulation"
+                                            style={{
+                                                minHeight: '100%',
+                                                WebkitOverflowScrolling: 'touch',
+                                                cursor: 'grab'
+                                            }}
+                                            onMouseDown={(e) => {
+                                                const video = e.currentTarget;
+                                                video.style.cursor = 'grabbing';
+                                            }}
+                                            onMouseUp={(e) => {
+                                                const video = e.currentTarget;
+                                                video.style.cursor = 'grab';
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                const video = e.currentTarget;
+                                                video.style.cursor = 'grab';
+                                            }}
                                         />
                                     ) : (
                                         <VideoIcon className="h-6 w-6 sm:h-8 sm:w-8 lg:h-24 lg:w-24 text-zinc-700" />
