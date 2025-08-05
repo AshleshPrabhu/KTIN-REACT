@@ -1158,7 +1158,21 @@ function Room() {
         handleDisconnect,
         handleWaitingStopped
     ]);
-
+    const LoadingSpinner = () => (
+        <div className="flex flex-col items-center justify-center space-y-4">
+            <div className="relative">
+                <div className="w-12 h-12 border-4 border-zinc-600 border-t-[#00E8FF] rounded-full animate-spin"></div>
+            </div>
+            <div className="text-center">
+                <p className="text-sm sm:text-base lg:text-lg text-zinc-300 font-medium">
+                    Finding pair...
+                </p>
+                <p className="text-xs sm:text-sm text-zinc-500 mt-1">
+                    Please wait while we connect you
+                </p>
+            </div>
+        </div>
+    );
     // return (
     //     <div className="h-screen bg-gradient-to-b from-black to-zinc-900 overflow-hidden">
     //         <div className="h-full max-w-7xl mx-auto p-2 sm:p-4">
@@ -1336,7 +1350,11 @@ return (
                             Remote User
                         </div>
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-                            {videoRef ? (
+                            {
+                            isWaitingForPair ? (
+                                <LoadingSpinner />
+                            ) :
+                            videoRef ? (
                                 <video
                                     ref={videoRef}
                                     autoPlay
