@@ -3,7 +3,7 @@ import { Input } from '../../components/ui/input';
 import { useSocket } from '../../context/SocketProvider';
 import peer from '../../service/peer';
 import axios from 'axios';
-import { VideoIcon, Play, Pause, SkipForward } from 'lucide-react';
+import { VideoIcon, Play, Pause, SkipForward, X } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 // import ReactPlayer from 'react-player';
@@ -30,6 +30,7 @@ interface User {
 function Room() {
     const location = useLocation();
     const { token } = location.state || {};
+    const [isWaitingForPair, setIsWaitingForPair] = useState(false);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     useEffect(() => {
         if (token) {
@@ -37,6 +38,7 @@ function Room() {
             // console.log("Token saved to localStorage:", token);
         }
     }, [token]);
+    
 
     // const [isPlaying, setIsPlaying] = useState(false);
 
@@ -74,6 +76,45 @@ function Room() {
     useEffect(() => {
         scrollToBottom();
     }, [messages]);
+    const handleStopWaiting = useCallback(() => {
+        if (user && socket) {
+            console.log('User stopped waiting for pair');
+            socket.emit('stop:waiting', { email: user.email });
+            setIsWaitingForPair(false);
+            setIsStart(false);
+            setIspeer(true);
+            
+            // Reset any flags
+            localStorage.setItem('skip', 'false');
+            localStorage.setItem('stop', 'false');
+            localStorage.removeItem('num');
+            localStorage.removeItem('room');
+            
+            toast.info('Stopped waiting for pair');
+        }
+    }, [user, socket]);
+    const handleWaitingStopped = useCallback(() => {
+        console.log('Waiting stopped successfully');
+        setIsWaitingForPair(false);
+        setIsStart(false);
+        setIspeer(true);
+        
+        // Reset messages to default
+        setMessages([
+            { text: 'Hey! How are you?', time: '10:30 AM', sender: 'remote' },
+            {
+                text: "I'm good, thanks! Ready for the chat?",
+                time: '10:31 AM',
+                sender: 'user',
+            },
+            { text: "Yes, let's start!", time: '10:31 AM', sender: 'remote' },
+            {
+                text: 'Great! I have some ideas to discuss',
+                time: '10:32 AM',
+                sender: 'user',
+            },
+        ]);
+    }, []);
     const getCurrentUser = useCallback(async () => {
         try {
             const storedToken = localStorage.getItem('token');
@@ -157,9 +198,14 @@ function Room() {
                 console.error('User is undefined. Cannot proceed with start/stop action.');
                 return;
             }
+            if (isWaitingForPair) {
+                handleStopWaiting();
+                return;
+            }
 
             if (isStart) {
                 // console.log("Stopping call for user:", user.email);
+                setIsWaitingForPair(false);
                 toast.success('stopping calls ...');
                 localStorage.setItem('skip', 'true');
                 localStorage.setItem('stop', 'true');
@@ -246,7 +292,7 @@ function Room() {
         } catch (error) {
             console.error('Error in handleStartStop:', error);
             toast.error('Something went wrong, please try again');
-
+            setIsWaitingForPair(false);
             // Reset to safe state on error
             localStorage.setItem('skip', 'false');
             localStorage.setItem('stop', 'false');
@@ -345,6 +391,7 @@ function Room() {
         ({ id, email, room, num }: { id: string; email: string; room: string; num: number }) => {
             // console.log("step 3 done new pair with remote user", id, email, room, num);
             toast.success('pair found');
+            setIsWaitingForPair(false);
             let existingNum = localStorage.getItem('num');
             if (!existingNum) {
                 localStorage.setItem('num', num.toString());
@@ -721,12 +768,13 @@ function Room() {
         ({ email }: { email: string }) => {
             if (ispeer) {
                 // console.log("pair waiting",ispeer);
+                setIsWaitingForPair(true);
                 setTimeout(() => {
-                    if (ispeer) socket?.emit('find:pair', { email });
+                    if (ispeer && isWaitingForPair) socket?.emit('find:pair', { email });
                 }, 3000);
             }
         },
-        [ispeer]
+        [ispeer,socket,isWaitingForPair]
     );
 
     const handleNegoNeedFinal = useCallback(
@@ -1068,7 +1116,8 @@ function Room() {
         socket?.on('skip', handleSkipFn);
         socket?.on('error:call', handleError);
         socket?.on('disconnect:call', handleDisconnect);
-
+        socket?.on('waiting:stopped', handleWaitingStopped); // Add this line
+        
         return () => {
             socket?.off('pair:found', handleNewPair);
             socket?.off('pair:waiting', handlePairWaiting);
@@ -1087,6 +1136,8 @@ function Room() {
             socket?.off('error:call', handleError);
             socket?.off('disconnect:call', handleDisconnect);
             socket?.off('user:disconnected:auto_skip', handleUserDisconnectedAutoSkip);
+            socket?.off('waiting:stopped', handleWaitingStopped); // Add this line
+
         };
     }, [
         socket,
@@ -1105,6 +1156,7 @@ function Room() {
         handleSkipFn,
         handleError,
         handleDisconnect,
+        handleWaitingStopped
     ]);
 
     // return (
@@ -1308,20 +1360,24 @@ return (
                             {/* Start/Stop Button */}
                             <Button
                                 className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 overflow-hidden transition-all duration-300 ${
-                                    isStart
-                                        ? 'bg-red-600 hover:bg-red-700'
-                                        : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80'
+                                    isWaitingForPair
+                                        ? 'bg-red-500 hover:bg-red-600'  
+                                        : isStart
+                                        ? 'bg-red-600 hover:bg-red-700'  
+                                        : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80' 
                                 } text-white rounded-full min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0`}
                                 onClick={handleStartStop}
                             >
                                 <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-                                    {isStart ? (
+                                    {isWaitingForPair ? (
+                                        <X className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
+                                    ) : isStart ? (
                                         <Pause className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
                                     ) : (
                                         <Play className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
                                     )}
                                     <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
-                                        {isStart ? 'Stop' : 'Start'}
+                                        {isWaitingForPair ? 'Stop Waiting' : isStart ? 'Stop' : 'Start'}
                                     </span>
                                 </div>
                             </Button>

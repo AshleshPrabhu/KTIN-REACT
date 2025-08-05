@@ -85,6 +85,36 @@ io.on('connection', (socket) => {
             console.log('add queue error in backend', error);
         }
     });
+    // Add this in your backend-ts/src/index.ts after existing socket events
+socket.on('stop:waiting', async (data: any) => {
+    try {
+        const { email } = data;
+        console.log('Stop waiting request received for:', email);
+        
+        // Remove user from queue
+        const userIndex = userQueue.findIndex((job: QueueUser) => job.email === email);
+        if (userIndex !== -1) {
+            userQueue.splice(userIndex, 1);
+            console.log(`Removed ${email} from queue - user stopped waiting`);
+        }
+        
+        // Clean up socket mappings
+        const socketId = emailToSocketIdMap.get(email);
+        if (socketId) {
+            emailToSocketIdMap.delete(email);
+            socketidToEmailMap.delete(socketId);
+        }
+        
+        socket.emit('waiting:stopped', { 
+            message: 'Successfully stopped waiting for pair',
+            email 
+        });
+        
+    } catch (error) {
+        console.error('Error in stop:waiting event:', error);
+        socket.emit('error:stop', { error: 'Failed to stop waiting' });
+    }
+});
 
     socket.on('find:pair', async (data: any) => {
         try {
