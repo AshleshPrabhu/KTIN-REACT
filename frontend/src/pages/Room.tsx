@@ -1284,7 +1284,7 @@ return (
                             Remote User
                         </div>
                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-                            {remoteStream ? (
+                            {videoRef ? (
                                 <video
                                     ref={videoRef}
                                     autoPlay
