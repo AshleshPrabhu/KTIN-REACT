@@ -239,6 +239,35 @@ socket.on('stop:waiting', async (data: any) => {
         }
     });
 
+    socket.on('media:permission:denied', ({ to, room }: any) => {
+        try {
+            console.log('Media permission denied, notifying remote user');
+            
+            if (to) {
+                io.to(to).emit('media:permission:denied:remote', {
+                    message: 'Other user denied camera/microphone access',
+                    room
+                });
+            }
+            
+            if (room) {
+                socket.leave(room);
+            }
+            
+            const userEmail = socketidToEmailMap.get(socket.id);
+            if (userEmail) {
+                const userIndex = userQueue.findIndex((job: QueueUser) => job.email === userEmail);
+                if (userIndex !== -1) {
+                    userQueue.splice(userIndex, 1);
+                    console.log(`Removed ${userEmail} from queue due to permission denial`);
+                }
+            }
+            
+        } catch (error) {
+            console.error('Error in media permission denied handler:', error);
+        }
+    });
+
     socket.on('peer:negotiation:final:done', ({ to }: any) => {
         try {
             io.to(to).emit('peer:negotiation:final:done', {

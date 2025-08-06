@@ -387,6 +387,117 @@ function Room() {
         }
     };
 
+
+    const handleMediaPermissionDenied = useCallback(() => {
+        console.log('Media permission denied by user');
+        
+        const room = localStorage.getItem('room');
+        if (remoteUser && room) {
+            socket?.emit('media:permission:denied', { 
+                to: remoteUser.id, 
+                room 
+            });
+        }
+        
+        setIsStart(false);
+        setIsWaitingForPair(false);
+        setIspeer(true);
+        setRemoteUser(null);
+        setMyStream(null);
+        setRemoteStream(null);
+        
+        if (videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
+        if (myVideoRef.current) {
+            myVideoRef.current.srcObject = null;
+        }
+        
+        localStorage.removeItem('room');
+        localStorage.removeItem('num');
+        localStorage.setItem('skip', 'false');
+        localStorage.setItem('stop', 'false');
+        
+        try {
+            peer.disconnect();
+        } catch (error) {
+            console.error('Error disconnecting peer:', error);
+        }
+        
+        setMessages([
+            { text: 'Hey! How are you?', time: '10:30 AM', sender: 'remote' },
+            {
+                text: "I'm good, thanks! Ready for the chat?",
+                time: '10:31 AM',
+                sender: 'user',
+            },
+            { text: "Yes, let's start!", time: '10:31 AM', sender: 'remote' },
+            {
+                text: 'Great! I have some ideas to discuss',
+                time: '10:32 AM',
+                sender: 'user',
+            },
+        ]);
+        
+        toast.error('Camera/microphone access denied. Call ended.');
+    }, [remoteUser, socket]);
+
+    const handleRemoteMediaPermissionDenied = useCallback(({ room }: { message: string; room: string }) => {
+        console.log('Remote user denied media permissions');
+        
+        setIsStart(false);
+        setIsWaitingForPair(false);
+        setIspeer(true);
+        setRemoteUser(null);
+        setMyStream(null);
+        setRemoteStream(null);
+        
+        if (myStream) {
+            myStream.getTracks().forEach((track) => {
+                track.stop();
+            });
+        }
+        
+        if (videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
+        if (myVideoRef.current) {
+            myVideoRef.current.srcObject = null;
+        }
+        
+        localStorage.removeItem('room');
+        localStorage.removeItem('num');
+        localStorage.setItem('skip', 'false');
+        localStorage.setItem('stop', 'false');
+        
+        try {
+            peer.disconnect();
+        } catch (error) {
+            console.error('Error disconnecting peer:', error);
+        }
+        
+        setMessages([
+            { text: 'Hey! How are you?', time: '10:30 AM', sender: 'remote' },
+            {
+                text: "I'm good, thanks! Ready for the chat?",
+                time: '10:31 AM',
+                sender: 'user',
+            },
+            { text: "Yes, let's start!", time: '10:31 AM', sender: 'remote' },
+            {
+                text: 'Great! I have some ideas to discuss',
+                time: '10:32 AM',
+                sender: 'user',
+            },
+        ]);
+        
+        toast.error('Other user denied camera/microphone access. Call ended.');
+        
+        if (room) {
+            socket?.emit('leave:room', { room });
+        }
+    }, [myStream, socket]);
+
     const handleNewPair = useCallback(
         ({ id, email, room, num }: { id: string; email: string; room: string; num: number }) => {
             // console.log("step 3 done new pair with remote user", id, email, room, num);
@@ -487,49 +598,28 @@ function Room() {
                     setIspeer(false);
                 } catch (error) {
                     console.error('Error accessing media devices:', error);
-                    if ((error as any).name === 'NotReadableError') {
-                        const createMockStream = () => {
-                            const canvas = document.createElement('canvas');
-                            canvas.width = 640;
-                            canvas.height = 480;
-                            const ctx = canvas.getContext('2d');
-                            if (ctx) {
-                                ctx.fillStyle = 'green';
-                                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                                ctx.fillStyle = 'white';
-                                ctx.font = '30px Arial';
-                                ctx.fillText('Mock Stream', 50, 50);
-                            }
-                            const videoTrack = canvas.captureStream().getVideoTracks()[0];
-                            const audioContext = new AudioContext();
-                            const oscillator = audioContext.createOscillator();
-                            const dst = audioContext.createMediaStreamDestination();
-                            oscillator.connect(dst);
-                            oscillator.start();
-                            const audioTrack = dst.stream.getAudioTracks()[0];
-                            return new MediaStream([videoTrack, audioTrack]);
-                        };
-                        const mockStream = createMockStream();
-                        const offer = await peer.getOffer();
-                        // sendStreams();
-                        const peerConnection = peer.getPeer();
-                        mockStream.getTracks().forEach((track) => {
-                            peerConnection?.addTrack(track);
-                        });
-                        socket?.emit('user:call', { to: remoteUser.id, offer });
-                        setIspeer(false);
-                        setMyStream(mockStream);
-
-                        // console.log("Your camera or microphone is already in use by another application.");
+                
+                    if ((error as any).name === 'NotAllowedError' || (error as any).name === 'PermissionDeniedError') {
+                        console.log('User denied camera/microphone permission');
+                        handleMediaPermissionDenied();
+                        return;
+                    } else if ((error as any).name === 'NotReadableError') {
+                        toast.error('Camera is being used by another application. Please close other apps and try again.');
+                        handleMediaPermissionDenied();
+                        return;
+                    }else if ((error as any).name === 'NotFoundError') {
+                        toast.error('No camera or microphone found. Please connect a camera/microphone and try again.');
+                        handleMediaPermissionDenied();
+                        return;
                     } else {
-                        alert(
-                            'Failed to access your camera or microphone. Please check permissions.'
-                        );
+                        toast.error('Failed to access camera/microphone. Please check your permissions and try again.');
+                        handleMediaPermissionDenied();
+                        return;
                     }
                 }
             }
         },
-        [socket, remoteUser]
+        [socket, remoteUser,handleMediaPermissionDenied]
     );
     const handleUserJoin = useCallback(
         ({
@@ -621,9 +711,26 @@ function Room() {
                 setIspeer(false);
             } catch (error) {
                 console.error('Error handling incoming call:', error);
+                if ((error as any).name === 'NotAllowedError' || (error as any).name === 'PermissionDeniedError') {
+                    console.log('User denied camera/microphone permission during incoming call');
+                    handleMediaPermissionDenied();
+                    return;
+                } else if ((error as any).name === 'NotReadableError') {
+                    toast.error('Camera is being used by another application. Please close other apps and try again.');
+                    handleMediaPermissionDenied();
+                    return;
+                } else if ((error as any).name === 'NotFoundError') {
+                    toast.error('No camera or microphone found. Please connect a camera/microphone and try again.');
+                    handleMediaPermissionDenied();
+                    return;
+                } else {
+                    toast.error('Failed to access camera/microphone. Please check your permissions and try again.');
+                    handleMediaPermissionDenied();
+                    return;
+                }
             }
         },
-        [socket, remoteUser]
+        [socket, remoteUser,handleMediaPermissionDenied]
     );
 
     const sendStreams = useCallback(() => {
@@ -1116,7 +1223,8 @@ function Room() {
         socket?.on('skip', handleSkipFn);
         socket?.on('error:call', handleError);
         socket?.on('disconnect:call', handleDisconnect);
-        socket?.on('waiting:stopped', handleWaitingStopped); // Add this line
+        socket?.on('waiting:stopped', handleWaitingStopped); 
+        socket?.on('media:permission:denied:remote', handleRemoteMediaPermissionDenied); 
         
         return () => {
             socket?.off('pair:found', handleNewPair);
@@ -1137,6 +1245,7 @@ function Room() {
             socket?.off('disconnect:call', handleDisconnect);
             socket?.off('user:disconnected:auto_skip', handleUserDisconnectedAutoSkip);
             socket?.off('waiting:stopped', handleWaitingStopped); // Add this line
+            socket?.off('media:permission:denied:remote', handleRemoteMediaPermissionDenied); // Add this
 
         };
     }, [
@@ -1156,7 +1265,8 @@ function Room() {
         handleSkipFn,
         handleError,
         handleDisconnect,
-        handleWaitingStopped
+        handleWaitingStopped,
+        handleRemoteMediaPermissionDenied
     ]);
     const LoadingSpinner = () => (
         <div className="flex flex-col items-center justify-center space-y-4">
