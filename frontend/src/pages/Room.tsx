@@ -3,7 +3,7 @@ import { Input } from '../../components/ui/input';
 import { useSocket } from '../../context/SocketProvider';
 import peer from '../../service/peer';
 import axios from 'axios';
-import { VideoIcon, Play, Pause, SkipForward, X } from 'lucide-react';
+import { VideoIcon, Play, Pause, SkipForward, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 // import ReactPlayer from 'react-player';
@@ -1244,8 +1244,8 @@ function Room() {
             socket?.off('error:call', handleError);
             socket?.off('disconnect:call', handleDisconnect);
             socket?.off('user:disconnected:auto_skip', handleUserDisconnectedAutoSkip);
-            socket?.off('waiting:stopped', handleWaitingStopped); // Add this line
-            socket?.off('media:permission:denied:remote', handleRemoteMediaPermissionDenied); // Add this
+            socket?.off('waiting:stopped', handleWaitingStopped); 
+            socket?.off('media:permission:denied:remote', handleRemoteMediaPermissionDenied); 
 
         };
     }, [
@@ -1283,347 +1283,200 @@ function Room() {
             </div>
         </div>
     );
-    // return (
-    //     <div className="h-screen bg-gradient-to-b from-black to-zinc-900 overflow-hidden">
-    //         <div className="h-full max-w-7xl mx-auto p-2 sm:p-4">
-    //             <div className="h-full flex flex-col lg:grid lg:grid-cols-2 gap-3 sm:gap-4">
-    //                 <div className="flex flex-col lg:grid lg:grid-rows-[0.88fr_0.12fr] gap-3 sm:gap-4 order-1 flex-[3] lg:flex-none">
-    //                     <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative flex-1 lg:h-full min-h-[280px] sm:min-h-[320px] lg:min-h-0">
-    //                         <div className="absolute top-3 left-3 px-3 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
-    //                             Remote User
-    //                         </div>
-    //                         <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-    //                             {videoRef ? (
-    //                                 <video
-    //                                     ref={videoRef}
-    //                                     autoPlay
-    //                                     muted={false}
-    //                                     className="w-full h-full object-cover"
-    //                                 />
-    //                             ) : (
-    //                                 <div className="flex flex-col items-center justify-center text-zinc-400">
-    //                                     <VideoIcon className="h-16 w-16 sm:h-24 sm:w-24 lg:h-40 lg:w-40 text-zinc-700" />
-    //                                     <p className="text-sm sm:text-base lg:text-lg mt-3 lg:mt-4">
-    //                                         No video stream
-    //                                     </p>
-    //                                 </div>
-    //                             )}
-    //                         </div>
-    //                     </div>
+    const [isVideoExpanded, setIsVideoExpanded] = useState(false);
 
-    //                     <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden shrink-0">
-    //                         <div className="flex items-center justify-center space-x-3 sm:space-x-4 lg:space-x-6 h-full min-h-[60px] sm:min-h-[70px] lg:min-h-[80px] px-3 sm:px-4 lg:px-6">
-    //                             {/* Start/Stop Button */}
-    //                             <Button
-    //                                 className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 overflow-hidden transition-all duration-300 ${
-    //                                     isStart
-    //                                         ? 'bg-red-600 hover:bg-red-700'
-    //                                         : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80'
-    //                                 } text-white rounded-full min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0`}
-    //                                 onClick={handleStartStop}
-    //                             >
-    //                                 <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-    //                                     {isStart ? (
-    //                                         <Pause className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-    //                                     ) : (
-    //                                         <Play className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-    //                                     )}
-    //                                     <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
-    //                                         {isStart ? 'Stop' : 'Start'}
-    //                                     </span>
-    //                                 </div>
-    //                             </Button>
-
-    //                             {/* Skip Button */}
-    //                             <Button
-    //                                 className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0 transition-all duration-300 ${
-    //                                     !isStart ? 'cursor-not-allowed opacity-50' : ''
-    //                                 }`}
-    //                                 onClick={handleSkip}
-    //                                 disabled={!isStart}
-    //                             >
-    //                                 <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-    //                                     <SkipForward className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-    //                                     <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
-    //                                         Skip
-    //                                     </span>
-    //                                 </div>
-    //                             </Button>
-    //                         </div>
-    //                     </div>
-    //                 </div>
-
-    //                 <div className="flex flex-col lg:grid lg:grid-rows-[0.40fr_0.60fr] gap-3 sm:gap-4 order-2 flex-[2] lg:flex-none">
-                        
-    //                     <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative h-24 sm:h-28 lg:h-full shrink-0">
-    //                         <div className="absolute top-2 left-2 px-2 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
-    //                             You
-    //                         </div>
-    //                         <div className="w-full h-full bg-zinc-800 mobile-video-container video-container-desktop scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
-    //                             <div className="min-h-full flex items-center justify-center">
-    //                                 {myStream ? (
-    //                                     <video
-    //                                         ref={myVideoRef}
-    //                                         autoPlay
-    //                                         playsInline
-    //                                         muted={true}
-    //                                         className="w-full h-auto min-h-full object-cover touch-manipulation"
-    //                                         style={{
-    //                                             minHeight: '100%',
-    //                                             WebkitOverflowScrolling: 'touch',
-    //                                             cursor: 'grab'
-    //                                         }}
-    //                                         onMouseDown={(e) => {
-    //                                             const video = e.currentTarget;
-    //                                             video.style.cursor = 'grabbing';
-    //                                         }}
-    //                                         onMouseUp={(e) => {
-    //                                             const video = e.currentTarget;
-    //                                             video.style.cursor = 'grab';
-    //                                         }}
-    //                                         onMouseLeave={(e) => {
-    //                                             const video = e.currentTarget;
-    //                                             video.style.cursor = 'grab';
-    //                                         }}
-    //                                     />
-    //                                 ) : (
-    //                                     <VideoIcon className="h-6 w-6 sm:h-8 sm:w-8 lg:h-24 lg:w-24 text-zinc-700" />
-    //                                 )}
-    //                             </div>
-    //                         </div>
-    //                     </div>
-
-    //                     <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex flex-col flex-1 min-h-0 max-h-[200px] sm:max-h-[240px] lg:max-h-none">
-    //                         <div className="flex-1 p-2 sm:p-3 lg:p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent min-h-0">
-    //                             <div className="space-y-2 lg:space-y-3">
-    //                                 {messages.map((msg, index) => (
-    //                                     <div
-    //                                         key={index}
-    //                                         className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
-    //                                     >
-    //                                         <div
-    //                                             className={`p-2 rounded-lg max-w-[85%] lg:max-w-[80%] break-words text-xs sm:text-sm lg:text-base ${
-    //                                                 msg.sender === 'user'
-    //                                                     ? 'bg-[#00E8FF] text-white rounded-tr-none'
-    //                                                     : 'bg-zinc-800 text-white rounded-tl-none'
-    //                                             }`}
-    //                                         >
-    //                                             {msg.text}
-    //                                         </div>
-    //                                         <span className="text-xs text-zinc-500 mt-1">
-    //                                             {msg.time}
-    //                                         </span>
-    //                                     </div>
-    //                                 ))}
-    //                                 <div ref={messagesEndRef} />
-    //                             </div>
-    //                         </div>
-
-    //                         <form
-    //                             onSubmit={handleSendMessage}
-    //                             className="p-2 sm:p-3 lg:p-4 border-t border-zinc-800 bg-zinc-900/30 shrink-0"
-    //                         >
-    //                             <div className="flex space-x-2">
-    //                                 <Input
-    //                                     value={message}
-    //                                     onChange={handleInputChange}
-    //                                     placeholder="Type a message..."
-    //                                     className={`bg-zinc-800 border-zinc-700 text-white text-xs sm:text-sm lg:text-base placeholder:text-zinc-500 h-8 sm:h-9 lg:h-10 ${!isStart ? 'cursor-not-allowed opacity-50' : ''}`}
-    //                                     disabled={!isStart}
-    //                                 />
-    //                                 <Button
-    //                                     type="submit"
-    //                                     className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-3 sm:px-4 lg:px-6 text-xs sm:text-sm lg:text-base font-medium min-w-[50px] sm:min-w-[60px] lg:min-w-[70px] h-8 sm:h-9 lg:h-10 shrink-0 ${!isStart ? 'cursor-not-allowed opacity-50' : ''}`}
-    //                                     disabled={!isStart}
-    //                                 >
-    //                                     Send
-    //                                 </Button>
-    //                             </div>
-    //                         </form>
-    //                     </div>
-    //                 </div>
-    //             </div>
-    //         </div>
-    //     </div>
-    // );
-
-    // Update the main layout structure in your return statement
-return (
-    <div className="h-screen bg-gradient-to-b from-black to-zinc-900 overflow-hidden">
-        <div className="h-full max-w-7xl mx-auto p-2 sm:p-4">
-            <div className="h-full flex flex-col lg:grid lg:grid-cols-2 gap-3 sm:gap-4">
-                {/* Left Column - Remote Video and Controls */}
-                <div className="flex flex-col gap-3 sm:gap-4 order-1 flex-[3] lg:flex-none h-full lg:h-auto">
-                    {/* Remote Video Section - Fixed Height */}
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative flex-1 min-h-[250px] max-h-[calc(100vh-140px)] lg:h-[calc(100vh-140px)]">
-                        <div className="absolute top-3 left-3 px-3 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
-                            Remote User
-                        </div>
-                        <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
-                            {
-                            isWaitingForPair ? (
-                                <LoadingSpinner />
-                            ) :
-                            videoRef ? (
-                                <video
-                                    ref={videoRef}
-                                    autoPlay
-                                    muted={false}
-                                    className="w-full h-full object-cover"
-                                />
-                            ) : (
-                                <div className="flex flex-col items-center justify-center text-zinc-400">
-                                    <VideoIcon className="h-16 w-16 sm:h-24 sm:w-24 lg:h-40 lg:w-40 text-zinc-700" />
-                                    <p className="text-sm sm:text-base lg:text-lg mt-3 lg:mt-4">
-                                        No video stream
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Controls Section - Fixed Height */}
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex-shrink-0 h-[60px] sm:h-[70px] lg:h-[80px]">
-                        <div className="flex items-center justify-center space-x-3 sm:space-x-4 lg:space-x-6 h-full px-3 sm:px-4 lg:px-6">
-                            {/* Start/Stop Button */}
-                            <Button
-                                className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 overflow-hidden transition-all duration-300 ${
-                                    isWaitingForPair
-                                        ? 'bg-red-500 hover:bg-red-600'  
-                                        : isStart
-                                        ? 'bg-red-600 hover:bg-red-700'  
-                                        : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80' 
-                                } text-white rounded-full min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0`}
-                                onClick={handleStartStop}
-                            >
-                                <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-                                    {isWaitingForPair ? (
-                                        <X className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                                    ) : isStart ? (
-                                        <Pause className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                                    ) : (
-                                        <Play className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                                    )}
-                                    <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
-                                        {isWaitingForPair ? 'Stop Waiting' : isStart ? 'Stop' : 'Start'}
-                                    </span>
-                                </div>
-                            </Button>
-
-                            {/* Skip Button */}
-                            <Button
-                                className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0 transition-all duration-300 ${
-                                    !isStart ? 'cursor-not-allowed opacity-50' : ''
-                                }`}
-                                onClick={handleSkip}
-                                disabled={!isStart}
-                            >
-                                <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-                                    <SkipForward className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                                    <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
-                                        Skip
-                                    </span>
-                                </div>
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Right Column - Your Video and Chat */}
-                <div className="flex flex-col gap-3 sm:gap-4 order-2 flex-[2] lg:flex-none h-full lg:h-auto">
-                    {/* Your Video Section - Fixed Height */}
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative h-[120px] sm:h-[140px] lg:h-[200px] flex-shrink-0">
-                        <div className="absolute top-2 left-2 px-2 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
-                            You
-                        </div>
-                        <div className="w-full h-full bg-zinc-800 mobile-video-container video-container-desktop scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
-                            <div className="min-h-full flex items-center justify-center">
-                                {myStream ? (
+    const VideoExpandButton = ({ isExpanded, onClick }: { isExpanded: boolean; onClick: () => void }) => (
+        <button
+            onClick={onClick}
+            className="absolute top-2 right-2 z-20 bg-black/50 hover:bg-black/70 text-white p-1.5 rounded-full transition-all duration-200"
+            title={isExpanded ? "Collapse video" : "Expand video"}
+        >
+            {isExpanded ? (
+                <ChevronDown className="h-4 w-4" />
+            ) : (
+                <ChevronUp className="h-4 w-4" />
+            )}
+        </button>
+    );
+    return (
+        <div className="h-screen bg-gradient-to-b from-black to-zinc-900 overflow-hidden">
+            <div className="h-full max-w-7xl mx-auto p-2 sm:p-4">
+                <div className="h-full flex flex-col lg:grid lg:grid-cols-2 gap-3 sm:gap-4">
+                    <div className="flex flex-col gap-3 sm:gap-4 order-1 flex-[3] lg:flex-none h-full lg:h-auto">
+                        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative flex-1 min-h-[250px] max-h-[calc(100vh-140px)] lg:h-[calc(100vh-140px)]">
+                            <div className="absolute top-3 left-3 px-3 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
+                                Remote User
+                            </div>
+                            <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
+                                {
+                                isWaitingForPair ? (
+                                    <LoadingSpinner />
+                                ) :
+                                videoRef ? (
                                     <video
-                                        ref={myVideoRef}
+                                        ref={videoRef}
                                         autoPlay
-                                        playsInline
-                                        muted={true}
-                                        className="w-full h-auto min-h-full object-cover touch-manipulation"
-                                        style={{
-                                            minHeight: '100%',
-                                            WebkitOverflowScrolling: 'touch',
-                                            cursor: 'grab'
-                                        }}
-                                        onMouseDown={(e) => {
-                                            const video = e.currentTarget;
-                                            video.style.cursor = 'grabbing';
-                                        }}
-                                        onMouseUp={(e) => {
-                                            const video = e.currentTarget;
-                                            video.style.cursor = 'grab';
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            const video = e.currentTarget;
-                                            video.style.cursor = 'grab';
-                                        }}
+                                        muted={false}
+                                        className="w-full h-full object-cover"
                                     />
                                 ) : (
-                                    <VideoIcon className="h-6 w-6 sm:h-8 sm:w-8 lg:h-24 lg:w-24 text-zinc-700" />
+                                    <div className="flex flex-col items-center justify-center text-zinc-400">
+                                        <VideoIcon className="h-16 w-16 sm:h-24 sm:w-24 lg:h-40 lg:w-40 text-zinc-700" />
+                                        <p className="text-sm sm:text-base lg:text-lg mt-3 lg:mt-4">
+                                            No video stream
+                                        </p>
+                                    </div>
                                 )}
                             </div>
                         </div>
-                    </div>
 
-                    {/* Chat Section - Fill Remaining Space */}
-                    <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex flex-col flex-1 min-h-0">
-                        <div className="flex-1 p-2 sm:p-3 lg:p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent min-h-0">
-                            <div className="space-y-2 lg:space-y-3">
-                                {messages.map((msg, index) => (
-                                    <div
-                                        key={index}
-                                        className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
-                                    >
-                                        <div
-                                            className={`p-2 rounded-lg max-w-[85%] lg:max-w-[80%] break-words text-xs sm:text-sm lg:text-base ${
-                                                msg.sender === 'user'
-                                                    ? 'bg-[#00E8FF] text-white rounded-tr-none'
-                                                    : 'bg-zinc-800 text-white rounded-tl-none'
-                                            }`}
-                                        >
-                                            {msg.text}
-                                        </div>
-                                        <span className="text-xs text-zinc-500 mt-1">
-                                            {msg.time}
+                        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex-shrink-0 h-[60px] sm:h-[70px] lg:h-[80px]">
+                            <div className="flex items-center justify-center space-x-3 sm:space-x-4 lg:space-x-6 h-full px-3 sm:px-4 lg:px-6">
+                                <Button
+                                    className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 overflow-hidden transition-all duration-300 ${
+                                        isWaitingForPair
+                                            ? 'bg-red-500 hover:bg-red-600'  
+                                            : isStart
+                                            ? 'bg-red-600 hover:bg-red-700'  
+                                            : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80' 
+                                    } text-white rounded-full min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0`}
+                                    onClick={handleStartStop}
+                                >
+                                    <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
+                                        {isWaitingForPair ? (
+                                            <X className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
+                                        ) : isStart ? (
+                                            <Pause className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
+                                        ) : (
+                                            <Play className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
+                                        )}
+                                        <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
+                                            {isWaitingForPair ? 'Stop Waiting' : isStart ? 'Stop' : 'Start'}
                                         </span>
                                     </div>
-                                ))}
-                                <div ref={messagesEndRef} />
+                                </Button>
+
+                                <Button
+                                    className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0 transition-all duration-300 ${
+                                        !isStart ? 'cursor-not-allowed opacity-50' : ''
+                                    }`}
+                                    onClick={handleSkip}
+                                    disabled={!isStart}
+                                >
+                                    <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
+                                        <SkipForward className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
+                                        <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
+                                            Skip
+                                        </span>
+                                    </div>
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col gap-3 sm:gap-4 order-2 flex-[2] lg:flex-none h-full lg:h-auto">
+                        
+                        <div className={`bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden relative flex-shrink-0 transition-all duration-300 ${
+                            isVideoExpanded 
+                                ? 'h-[250px] sm:h-[300px] lg:h-[350px]' 
+                                : 'h-[120px] sm:h-[140px] lg:h-[200px]' 
+                        }`}>
+                            <div className="absolute top-2 left-2 px-2 py-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-xs font-medium rounded-full z-10">
+                                You
+                            </div>
+                            
+                            <VideoExpandButton 
+                                isExpanded={isVideoExpanded} 
+                                onClick={() => setIsVideoExpanded(!isVideoExpanded)} 
+                            />
+                            
+                            <div className="w-full h-full bg-zinc-800 mobile-video-container video-container-desktop scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
+                                <div className="min-h-full flex items-center justify-center">
+                                    {myStream ? (
+                                        <video
+                                            ref={myVideoRef}
+                                            autoPlay
+                                            playsInline
+                                            muted={true}
+                                            className="w-full h-auto min-h-full object-cover touch-manipulation"
+                                            style={{
+                                                minHeight: '100%',
+                                                WebkitOverflowScrolling: 'touch',
+                                                cursor: 'grab'
+                                            }}
+                                            onMouseDown={(e) => {
+                                                const video = e.currentTarget;
+                                                video.style.cursor = 'grabbing';
+                                            }}
+                                            onMouseUp={(e) => {
+                                                const video = e.currentTarget;
+                                                video.style.cursor = 'grab';
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                const video = e.currentTarget;
+                                                video.style.cursor = 'grab';
+                                            }}
+                                        />
+                                    ) : (
+                                        <VideoIcon className="h-6 w-6 sm:h-8 sm:w-8 lg:h-24 lg:w-24 text-zinc-700" />
+                                    )}
+                                </div>
                             </div>
                         </div>
 
-                        <form
-                            onSubmit={handleSendMessage}
-                            className="p-2 sm:p-3 lg:p-4 border-t border-zinc-800 bg-zinc-900/30 flex-shrink-0"
-                        >
-                            <div className="flex space-x-2">
-                                <Input
-                                    value={message}
-                                    onChange={handleInputChange}
-                                    placeholder="Type a message..."
-                                    className={`bg-zinc-800 border-zinc-700 text-white text-xs sm:text-sm lg:text-base placeholder:text-zinc-500 h-8 sm:h-9 lg:h-10 ${!isStart ? 'cursor-not-allowed opacity-50' : ''}`}
-                                    disabled={!isStart}
-                                />
-                                <Button
-                                    type="submit"
-                                    className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-3 sm:px-4 lg:px-6 text-xs sm:text-sm lg:text-base font-medium min-w-[50px] sm:min-w-[60px] lg:min-w-[70px] h-8 sm:h-9 lg:h-10 shrink-0 ${!isStart ? 'cursor-not-allowed opacity-50' : ''}`}
-                                    disabled={!isStart}
-                                >
-                                    Send
-                                </Button>
+                        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex flex-col flex-1 min-h-0">
+                            <div className="flex-1 p-2 sm:p-3 lg:p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent min-h-0">
+                                <div className="space-y-2 lg:space-y-3">
+                                    {messages.map((msg, index) => (
+                                        <div
+                                            key={index}
+                                            className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
+                                        >
+                                            <div
+                                                className={`p-2 rounded-lg max-w-[85%] lg:max-w-[80%] break-words text-xs sm:text-sm lg:text-base ${
+                                                    msg.sender === 'user'
+                                                        ? 'bg-[#00E8FF] text-white rounded-tr-none'
+                                                        : 'bg-zinc-800 text-white rounded-tl-none'
+                                                }`}
+                                            >
+                                                {msg.text}
+                                            </div>
+                                            <span className="text-xs text-zinc-500 mt-1">
+                                                {msg.time}
+                                            </span>
+                                        </div>
+                                    ))}
+                                    <div ref={messagesEndRef} />
+                                </div>
                             </div>
-                        </form>
+
+                            <form
+                                onSubmit={handleSendMessage}
+                                className="p-2 sm:p-3 lg:p-4 border-t border-zinc-800 bg-zinc-900/30 flex-shrink-0"
+                            >
+                                <div className="flex space-x-2">
+                                    <Input
+                                        value={message}
+                                        onChange={handleInputChange}
+                                        placeholder="Type a message..."
+                                        className={`bg-zinc-800 border-zinc-700 text-white text-xs sm:text-sm lg:text-base placeholder:text-zinc-500 h-8 sm:h-9 lg:h-10 ${!isStart ? 'cursor-not-allowed opacity-50' : ''}`}
+                                        disabled={!isStart}
+                                    />
+                                    <Button
+                                        type="submit"
+                                        className={`bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white px-3 sm:px-4 lg:px-6 text-xs sm:text-sm lg:text-base font-medium min-w-[50px] sm:min-w-[60px] lg:min-w-[70px] h-8 sm:h-9 lg:h-10 shrink-0 ${!isStart ? 'cursor-not-allowed opacity-50' : ''}`}
+                                        disabled={!isStart}
+                                    >
+                                        Send
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-);
+    );
 }
 
 export default Room;
