@@ -8,10 +8,12 @@ import Login from './pages/Login.tsx';
 import SignUp from './pages/SignUp.tsx';
 import Room from './pages/Room.tsx';
 import { Toaster } from 'sonner';
+import { Analytics } from "@vercel/analytics/react"
 
 createRoot(document.getElementById('root')!).render(
     <SocketProvider>
         <Toaster />
+        <Analytics/>
         <Router>
             <Routes>
                 <Route path="/" element={<App />} />
