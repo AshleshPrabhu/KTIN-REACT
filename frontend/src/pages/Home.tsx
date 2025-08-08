@@ -26,7 +26,6 @@ function Home() {
 
     return (
         <div className="min-h-screen bg-gradient-to-b from-black to-zinc-900">
-            {/* Navigation */}
             <nav className="border-b border-zinc-800 bg-black/50 backdrop-blur-sm">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-16">
@@ -54,7 +53,6 @@ function Home() {
                 </div>
             </nav>
 
-            {/* Hero Section */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
                 <div className="text-center">
                     <h1 className="text-5xl font-bold text-white mb-6">
@@ -73,7 +71,6 @@ function Home() {
                     </Button>
                 </div>
 
-                {/* Features */}
                 <div className="grid md:grid-cols-3 gap-8 mt-20">
                     <div className="bg-zinc-900/50 p-6 rounded-lg border border-zinc-800 backdrop-blur-sm">
                         <VideoIcon className="h-12 w-12 text-[#00E8FF] mb-4" />

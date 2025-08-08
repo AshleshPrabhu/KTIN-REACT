@@ -1,42 +1,3 @@
-// interface RTCSessionDescriptionInit {
-//     type: RTCSdpType;
-//     sdp?: string;
-// }
-
-// interface RTCSessionDescription extends RTCSessionDescriptionInit {
-//     toJSON(): RTCSessionDescriptionInit;
-// }
-
-// interface RTCOfferOptions {
-//     iceRestart?: boolean;
-//     offerToReceiveAudio?: boolean;
-//     offerToReceiveVideo?: boolean;
-//     voiceActivityDetection?: boolean;
-// }
-
-// interface RTCAnswerOptions {
-//     voiceActivityDetection?: boolean;
-// }
-
-// interface RTCConfiguration {
-//     iceServers?: RTCIceServer[];
-//     iceTransportPolicy?: RTCIceTransportPolicy;
-//     bundlePolicy?: RTCBundlePolicy;
-//     rtcpMuxPolicy?: RTCRtcpMuxPolicy;
-//     peerIdentity?: string;
-//     certificates?: RTCCertificate[];
-//     iceCandidatePoolSize?: number;
-// }
-
-// interface RTCIceServer {
-//     urls: string | string[];
-//     username?: string;
-//     credential?: string;
-//     credentialType?: RTCIceCredentialType;
-// }
-
-// import { RTCPeerConnection } from 'wrtc'; // Importing RTCPeerConnection
-
 class PeerService {
     private peer: RTCPeerConnection | null = null;
     private icecandidates: Set<string> | null = null;
@@ -48,10 +9,10 @@ class PeerService {
     }
 
     private initializePeer(): void {
-        this.disconnect(); // Ensure previous connection is closed before initializing a new one
+        this.disconnect(); 
         if (this.peer) {
             console.warn('Peer was not null after disconnect! Fixing...');
-            this.peer = null; // Force reset
+            this.peer = null; 
         }
         this.peer = new RTCPeerConnection({
             iceServers: [
@@ -61,13 +22,12 @@ class PeerService {
             ],
         });
 
-        this.icecandidates = new Set(); // Store unique ICE candidates
+        this.icecandidates = new Set(); 
 
         this.peer.onicecandidate = (event) => {
             if (event.candidate) {
                 const candidateStr = JSON.stringify(event.candidate);
 
-                // Prevent duplicate candidates
                 if (this.icecandidates && !this.icecandidates.has(candidateStr)) {
                     this.icecandidates.add(candidateStr);
                     // console.log("New ICE candidate:", event.candidate);
@@ -92,7 +52,7 @@ class PeerService {
         // console.log("peer11",this.peer)
         console.log('Initializing new peer connection...');
 
-        // Ensure complete cleanup first
+
         // if (this.peer) {
         this.disconnect();
         // }
@@ -100,7 +60,6 @@ class PeerService {
             window.pendingIceCandidates = [];
         }
 
-        // Small delay to ensure cleanup is complete
         setTimeout(() => {
             this.peer = null;
             this.icecandidates = null;
@@ -111,28 +70,25 @@ class PeerService {
     }
 
     public disconnect(): void {
-        if (!this.peer) return; // Avoid unnecessary operations if already disconnected
+        if (!this.peer) return; 
 
         console.log('Disconnecting current WebRTC connection...');
 
         try {
-            // Stop and remove all senders (outgoing media)
             this.peer.getSenders().forEach((sender) => {
                 if (sender.track) {
-                    sender.track.stop(); // Stop the media track properly
+                    sender.track.stop(); 
                 }
                 this.peer?.removeTrack(sender);
             });
 
-            // Stop and remove all receivers (incoming media)
             this.peer.getReceivers().forEach((receiver) => {
                 receiver.track?.stop();
             });
 
-            // Stop all transceivers
             this.peer.getTransceivers().forEach((transceiver) => {
-                transceiver.receiver.track?.stop(); // Stop receiving tracks
-                transceiver.stop(); // Properly stop transceiver
+                transceiver.receiver.track?.stop(); 
+                transceiver.stop(); 
             });
             this.peer.getTransceivers().forEach((transceiver) => {
                 if (transceiver.sender.track) {
@@ -140,7 +96,6 @@ class PeerService {
                 }
             });
 
-            // Clear event listeners to prevent stale references
             this.peer.onicecandidate = null;
             this.peer.ontrack = null;
             this.peer.oniceconnectionstatechange = null;
@@ -149,16 +104,15 @@ class PeerService {
             this.peer.onicegatheringstatechange = null;
             this.peer.onnegotiationneeded = null;
 
-            // Close and reset the connection
             this.peer.close();
             this.peer = null;
-            this.icecandidates?.clear(); // Clear stored ICE candidates
-            this.icecandidates = null; // Reset completely
+            this.icecandidates?.clear(); 
+            this.icecandidates = null; 
         } catch (error) {
             console.error('Error while disconnecting peer:', error);
         } finally {
             console.log('WebRTC connection fully disconnected.');
-            // this.init(); // Immediately reinitialize to ensure a fresh start
+            // this.init(); 
         }
     }
 
@@ -207,7 +161,6 @@ class PeerService {
     async setLocalDescription(answer: RTCSessionDescriptionInit): Promise<void> {
         if (this.peer) {
             try {
-                // Check the current signaling state before setting remote description
                 console.log(
                     'Current signaling state before setting remote description:',
                     this.peer.signalingState

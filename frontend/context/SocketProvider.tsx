@@ -30,7 +30,6 @@ export const SocketProvider: React.FC<SocketProviderProps> = (props) => {
             reconnectionDelay: 1000,
         });
 
-        // Add error handling
         socketInstance.on('connect_error', (err: any) => {
             console.error('Connection Error:', err.message);
             console.error('Error details:', err);
