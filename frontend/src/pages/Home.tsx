@@ -6,17 +6,16 @@ import { useNavigate } from 'react-router-dom';
 function Home() {
     const navigate = useNavigate();
     const getCurrentUser = useCallback(async () => {
-        const storedToken = localStorage.getItem('token');
-        const backendUrl = 'https://ktin-react.onrender.com';
-        const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
-            headers: {
-                Authorization: `Bearer ${storedToken}`,
-            },
-            withCredentials: true,
-        });
-        if (user.data.success) {
-            navigate('/home');
-            return;
+        try {
+            const backendUrl = 'https://ktin-react.onrender.com';
+            const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
+                withCredentials: true,
+            });
+            if (user.data.success) {
+                navigate('/home');
+            }
+        } catch {
+            // User is not authenticated yet.
         }
     }, [navigate]);
 

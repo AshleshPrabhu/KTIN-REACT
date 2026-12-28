@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import { verifyJWT } from '../middlewares/auth.middleware.js';
 import { postRate } from '../middlewares/rateLimit.middleware.js';
 import {
@@ -8,10 +8,39 @@ import {
     getCurrentUser,
 } from '../controllers/user.controller.js';
 
-const router = Router();
+interface UserRouterHandlers {
+    userSignUp: RequestHandler;
+    userLogin: RequestHandler;
+    userLogout: RequestHandler;
+    getCurrentUser: RequestHandler;
+}
 
-router.route('/signup').post(postRate, userSignUp);
-router.route('/login').post(postRate, userLogin);
-router.route('/logout').get(postRate, verifyJWT, userLogout);
-router.route('/get').get(verifyJWT, getCurrentUser);
+interface UserRouterOptions {
+    authMiddleware?: RequestHandler;
+    rateLimiter?: RequestHandler;
+}
+
+export function createUserRouter(
+    handlers: UserRouterHandlers,
+    options: UserRouterOptions = {}
+) {
+    const router = Router();
+    const authMiddleware = options.authMiddleware ?? verifyJWT;
+    const rateLimiter = options.rateLimiter ?? postRate;
+
+    router.route('/signup').post(rateLimiter, handlers.userSignUp);
+    router.route('/login').post(rateLimiter, handlers.userLogin);
+    router.route('/logout').post(rateLimiter, authMiddleware, handlers.userLogout);
+    router.route('/get').get(authMiddleware, handlers.getCurrentUser);
+
+    return router;
+}
+
+const router = createUserRouter({
+    userSignUp,
+    userLogin,
+    userLogout,
+    getCurrentUser,
+});
+
 export default router;
