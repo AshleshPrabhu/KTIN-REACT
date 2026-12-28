@@ -15,17 +15,16 @@ function SignUp() {
     const [showPassword, setShowPassword] = useState(false);
     const navigate = useNavigate();
     const getCurrentUser = useCallback(async () => {
-        const storedToken = localStorage.getItem('token');
-        const backendUrl = 'https://ktin-react.onrender.com';
-        const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
-            headers: {
-                Authorization: `Bearer ${storedToken}`,
-            },
-            withCredentials: true,
-        });
-        if (user.data.success) {
-            navigate('/home');
-            return;
+        try {
+            const backendUrl = 'https://ktin-react.onrender.com';
+            const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
+                withCredentials: true,
+            });
+            if (user.data.success) {
+                navigate('/home');
+            }
+        } catch {
+            // User is not authenticated yet.
         }
     }, [navigate]);
     useEffect(() => {
@@ -34,11 +33,13 @@ function SignUp() {
     const handleSubmit = async (e: React.FormEvent) => {
         try {
             e.preventDefault();
-            if (!name) {
+            const trimmedName = name.trim();
+            const normalizedEmail = email.trim().toLowerCase();
+            if (!trimmedName) {
                 toast.error('name is required');
                 return;
             }
-            if (!email) {
+            if (!normalizedEmail) {
                 toast.error('email is required');
                 return;
             }
@@ -48,11 +49,17 @@ function SignUp() {
             }
             setLoading(true);
             const backendUrl = 'https://ktin-react.onrender.com';
-            const response = await axios.post(`${backendUrl}/api/v1/users/signup`, {
-                name,
-                email,
-                password,
-            });
+            const response = await axios.post(
+                `${backendUrl}/api/v1/users/signup`,
+                {
+                    name: trimmedName,
+                    email: normalizedEmail,
+                    password,
+                },
+                {
+                    withCredentials: true,
+                }
+            );
             if (!response.data.success) {
                 toast.error(response.data.message || 'failed to signup');
                 setLoading(false);
@@ -60,8 +67,7 @@ function SignUp() {
             }
             toast.success('signup successfull');
             navigate('/login');
-        } catch (error) {
-            console.log('signup error', error);
+        } catch {
             toast.error('failed to signup');
         } finally {
             setLoading(false);

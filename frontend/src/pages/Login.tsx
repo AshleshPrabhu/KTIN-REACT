@@ -14,17 +14,16 @@ function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const navigate = useNavigate();
     const getCurrentUser = useCallback(async () => {
-        const storedToken = localStorage.getItem('token');
-        const backendUrl = 'https://ktin-react.onrender.com';
-        const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
-            headers: {
-                Authorization: `Bearer ${storedToken}`,
-            },
-            withCredentials: true,
-        });
-        if (user.data.success) {
-            navigate('/home');
-            return;
+        try {
+            const backendUrl = 'https://ktin-react.onrender.com';
+            const user = await axios.get(`${backendUrl}/api/v1/users/get`, {
+                withCredentials: true,
+            });
+            if (user.data.success) {
+                navigate('/home');
+            }
+        } catch {
+            // User is not authenticated yet.
         }
     }, [navigate]);
     useEffect(() => {
@@ -33,7 +32,8 @@ function Login() {
     const handleSubmit = async (e: React.FormEvent) => {
         try {
             e.preventDefault();
-            if (!email) {
+            const normalizedEmail = email.trim().toLowerCase();
+            if (!normalizedEmail) {
                 toast.error('email is required');
                 return;
             }
@@ -43,21 +43,29 @@ function Login() {
             }
             setLoading(true);
             const backendUrl = 'https://ktin-react.onrender.com';
-            const response = await axios.post(`${backendUrl}/api/v1/users/login`, {
-                email,
-                password,
-            });
+            const response = await axios.post(
+                `${backendUrl}/api/v1/users/login`,
+                {
+                    email: normalizedEmail,
+                    password,
+                },
+                {
+                    withCredentials: true,
+                }
+            );
             if (!response.data.success) {
-                toast.error(response.data.message);
+                toast.error(response.data.message || 'Invalid email or password.');
                 setLoading(false);
                 return;
             }
             toast.success('Logged in successfully');
-            const token = response.data.token;
-            navigate('/home', { state: { token } });
+            navigate('/home');
         } catch (error) {
-            console.log(error);
-            toast.error('failed to login');
+            if (axios.isAxiosError(error) && error.response?.status === 401) {
+                toast.error('Invalid email or password.');
+            } else {
+                toast.error('Failed to login');
+            }
         } finally {
             setLoading(false);
         }
