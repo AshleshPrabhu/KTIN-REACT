@@ -1,17 +1,39 @@
 import { io } from 'socket.io-client';
-import { mkdirSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import os from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const URL = process.env.URL || 'http://localhost:3000';
+const benchTokenInput = process.env.BENCH_TOKEN?.trim();
+if (!benchTokenInput) {
+    console.error('BENCH_TOKEN is required to authenticate benchmark Socket.IO clients.');
+    process.exit(1);
+}
+let BENCH_TOKENS;
+try {
+    const tokenSource = benchTokenInput.startsWith('@')
+        ? readFileSync(resolve(benchTokenInput.slice(1)), 'utf8')
+        : benchTokenInput;
+    BENCH_TOKENS = [...new Set(tokenSource.split(/[,\r\n]+/).map((token) => token.trim()).filter(Boolean))];
+} catch (error) {
+    console.error(
+        `Unable to read BENCH_TOKEN token list: ${error instanceof Error ? error.message : error}`
+    );
+    process.exit(1);
+}
+if (!BENCH_TOKENS.length) {
+    console.error('BENCH_TOKEN must contain at least one JWT.');
+    process.exit(1);
+}
+
 const now = () => performance.now();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const all = new Set();
 const lines = [];
 const records = [];
 const log = (line) => { console.log(line); lines.push(line); };
-let id = 0;
+let nextTokenIndex = 0;
 
 const RUNS = Number(process.env.RUNS || 100);
 const SIGNALING_RUNS = Number(process.env.SIGNALING_RUNS || 200);
@@ -22,6 +44,18 @@ const LOAD_LEVELS = (process.env.LOAD_LEVELS || '100,250,500,1000')
     .filter((n) => Number.isFinite(n) && n > 0);
 const LOAD_SECONDS = Number(process.env.LOAD_SECONDS || 10);
 const MESSAGE_INTERVAL_MS = Number(process.env.MESSAGE_INTERVAL_MS || 50);
+const requiredTokenCount = Math.max(
+    RUNS * 2,
+    CONCURRENT_USERS,
+    ...LOAD_LEVELS.map((n) => n * 2),
+    2
+);
+if (BENCH_TOKENS.length < requiredTokenCount) {
+    console.error(
+        `BENCH_TOKEN provides ${BENCH_TOKENS.length} distinct JWTs; this configuration needs at least ${requiredTokenCount} for separate authenticated users.`
+    );
+    process.exit(1);
+}
 
 const wait = (s, ev, ms = 5000) => new Promise((res, rej) => {
     const h = (d) => { clearTimeout(t); res(d ?? true); };
@@ -29,7 +63,12 @@ const wait = (s, ev, ms = 5000) => new Promise((res, rej) => {
     s.once(ev, h);
 });
 const connect = async () => {
-    const s = io(URL, { transports: ['websocket'], forceNew: true });
+    const token = BENCH_TOKENS[nextTokenIndex++ % BENCH_TOKENS.length];
+    const s = io(URL, {
+        transports: ['websocket'],
+        forceNew: true,
+        extraHeaders: { Cookie: `token=${token}` },
+    });
     all.add(s);
     await wait(s, 'connect');
     return s;
@@ -41,18 +80,23 @@ const closeAll = async () => {
 };
 const user = async () => {
     const s = await connect();
-    s.email = `u${Date.now()}_${id++}@bench`;
     const added = wait(s, 'user:added');
-    s.emit('add:queue', { email: s.email });
+    s.emit('add:queue', {});
     await added;
     return s;
 };
 const pair = async () => {
     const a = await user(), b = await user();
     const found = Promise.all([wait(a, 'pair:found'), wait(b, 'pair:found')]);
-    b.emit('find:pair', { email: b.email });
+    b.emit('find:pair', {});
     const [fa] = await found;
     return { a, b, room: fa.room };
+};
+const joinPairRoom = async ({ a, b, room }) => {
+    const joined = [wait(a, 'room:join:success'), wait(b, 'room:join:success')];
+    a.emit('room:join', { room });
+    b.emit('room:join', { room });
+    await Promise.all(joined);
 };
 const stats = (x) => {
     if (!x.length) return 'no samples';
@@ -116,14 +160,20 @@ await test('matchmaking (sequential)', async () => {
 });
 
 await test('signaling + events', async () => {
-    const { a, b } = await pair();
+    const match = await pair();
+    const { a, b, room } = match;
+    await joinPairRoom(match);
     const cases = {
-        offer: ['user:call', { to: b.id, offer: {} }, 'incomming:call'],
-        answer: ['call:accepted', { to: b.id, ans: {} }, 'call:accepted'],
-        ice: ['ice-candidate', { to: b.id, candidate: {} }, 'ice-candidate'],
-        chat: ['message:send', { to: b.id, message: 'hi' }, 'message:receive'],
+        offer: ['user:call', { to: b.id, offer: { type: 'offer' } }, 'incomming:call'],
+        answer: ['call:accepted', { to: b.id, ans: { type: 'answer' } }, 'call:accepted'],
+        ice: [
+            'ice-candidate',
+            { to: b.id, candidate: { candidate: 'candidate:benchmark' } },
+            'ice-candidate',
+        ],
+        chat: ['message:send', { to: b.id, message: { text: 'hi' } }, 'message:receive'],
         typing: ['typing', { to: b.id }, 'typing'],
-        skip: ['skip', { to: b.id, room: 'r' }, 'skip'],
+        skip: ['skip', { to: b.id, room }, 'skip'],
     };
     let out = '';
     for (const [name, [ev, payload, inEv]] of Object.entries(cases)) {
@@ -135,12 +185,9 @@ await test('signaling + events', async () => {
 });
 
 await test('disconnect auto-skip', async () => {
-    const { a, b, room } = await pair();
-    for (const [s, o] of [[a, b], [b, a]]) {
-        const ok = wait(s, 'room:join:success');
-        s.emit('room:join', { room, email: s.email, peerEmail: o.email });
-        await ok;
-    }
+    const match = await pair();
+    const { a, b } = match;
+    await joinPairRoom(match);
     const got = wait(b, 'user:disconnected:auto_skip', 2000), t = now();
     a.close();
     await got;
@@ -151,10 +198,10 @@ await test('concurrent matchmaking', async () => {
     const N = CONCURRENT_USERS, x = [], paired = new Set();
     const socks = await Promise.all(Array.from({ length: N }, connect));
     socks.forEach((s, i) => {
-        const t = now(), email = `c${i}@bench`;
+        const t = now();
         s.on('pair:found', () => { x.push(now() - t); paired.add(i); });
-        s.emit('add:queue', { email });
-        s.emit('find:pair', { email });
+        s.emit('add:queue', {});
+        s.emit('find:pair', {});
     });
     await sleep(5000);
     return `paired ${paired.size}/${N}, ${stats(x)}`;
@@ -167,12 +214,12 @@ for (const n of LOAD_LEVELS) {
         let sent = 0;
         for (let i = 0; i < n; i++) pairs.push(await pair());
         pairs.forEach(({ b }) => b.on('message:receive', ({ message }) => {
-            const sentAt = Number(message);
+            const sentAt = Number(message?.text);
             if (Number.isFinite(sentAt)) x.push(now() - sentAt);
         }));
         const timers = pairs.map(({ a, b }) => setInterval(() => {
             sent++;
-            a.emit('message:send', { to: b.id, message: now() });
+            a.emit('message:send', { to: b.id, message: { text: String(now()) } });
         }, MESSAGE_INTERVAL_MS));
         await sleep(LOAD_SECONDS * 1000);
         timers.forEach(clearInterval);
@@ -218,11 +265,16 @@ const metadata = {
         loadLevels: LOAD_LEVELS,
         loadSeconds: LOAD_SECONDS,
         messageIntervalMs: MESSAGE_INTERVAL_MS,
+        benchmarkTokenCount: BENCH_TOKENS.length,
         databaseRouteTested: Boolean(process.env.TOKEN),
     },
 };
 
-writeFileSync(join(dir, 'README.md'), [
+const outputBase = `v2-authenticated-${metadata.date.replace(/[:.]/g, '-')}`;
+const reportPath = join(dir, `${outputBase}.md`);
+const jsonPath = join(dir, `${outputBase}.json`);
+
+writeFileSync(reportPath, [
     '# Benchmark results',
     '',
     `- Date: ${metadata.date}`,
@@ -235,9 +287,11 @@ writeFileSync(join(dir, 'README.md'), [
     '```',
     '',
     'The JSON file beside this report contains structured results for V2 comparison.',
-].join('\n'));
+].join('\n'), { flag: 'wx' });
 
-writeFileSync(join(dir, 'benchmark.json'), JSON.stringify({ metadata, records, rawOutput: lines }, null, 2));
-console.log(`saved to ${join(dir, 'README.md')}`);
-console.log(`saved to ${join(dir, 'benchmark.json')}`);
+writeFileSync(jsonPath, JSON.stringify({ metadata, records, rawOutput: lines }, null, 2), {
+    flag: 'wx',
+});
+console.log(`saved to ${reportPath}`);
+console.log(`saved to ${jsonPath}`);
 process.exit(0);
