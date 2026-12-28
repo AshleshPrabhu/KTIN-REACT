@@ -11,6 +11,7 @@ const io = new Server(server, {
         credentials: true,
         methods: ['GET', 'POST'],
     },
+    maxHttpBufferSize: 256 * 1024,
 });
 
 registerSocketHandlers(io);

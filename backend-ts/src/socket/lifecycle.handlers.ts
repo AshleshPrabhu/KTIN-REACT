@@ -1,124 +1,244 @@
 import { Server, Socket } from 'socket.io';
+import { SocketErrorPayload } from '../types/socket.types';
 import {
-    BrowserClosingPayload,
-    DisconnectCallPayload,
-    LeaveRoomPayload,
-    MediaPermissionDeniedPayload,
-    SkipPayload,
-    SocketErrorPayload,
-    TargetSocketPayload,
-} from '../types/socket.types';
-import {
-    findQueueIndexByEmail,
-    getEmailBySocketId,
-    removeFromQueueByEmail,
+    markSocketLeftRoom,
+    removeMatchByRoom,
+    removeQueueEntryOwnedBy,
+    verifyAuthorizedPeer,
+    verifyMatchMembership,
 } from '../services/matchmaking.service';
 import {
     cleanupSocketOnDisconnect,
     cleanupSocketOnError,
 } from '../services/socket-cleanup.service';
+import { getAuthenticatedUser } from './socketAuth.middleware';
+import {
+    emitSocketError,
+    validateBrowserClosingPayload,
+    validateDisconnectCallPayload,
+    validateLeaveRoomPayload,
+    validateMediaPermissionDeniedPayload,
+    validateOptionalTargetSocketPayload,
+    validateSkipPayload,
+} from './socketValidation';
 
 export function registerLifecycleHandlers(io: Server, socket: Socket): void {
     socket.on('error', (err: SocketErrorPayload) => {
         try {
-            console.error(`Socket Error: ${err.message}`);
+            console.error(`Socket Error: ${err?.message ?? 'Unknown error'}`);
             cleanupSocketOnError(socket.id);
         } catch {
             console.log('error occured');
         }
     });
 
-    socket.on('media:permission:denied', ({ to, room }: MediaPermissionDeniedPayload) => {
+    socket.on('media:permission:denied', (data: unknown) => {
         try {
-            console.log('Media permission denied, notifying remote user');
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(
+                    socket,
+                    'media:permission:denied',
+                    'UNAUTHORIZED',
+                    'Authentication required.'
+                );
+                return;
+            }
 
-            if (to) {
-                io.to(to).emit('media:permission:denied:remote', {
+            const validation = validateMediaPermissionDeniedPayload(data);
+            if (!validation.ok) {
+                emitSocketError(
+                    socket,
+                    'media:permission:denied',
+                    'INVALID_PAYLOAD',
+                    validation.message
+                );
+                return;
+            }
+
+            const { to, room } = validation.value;
+            const membership = verifyMatchMembership(io, socket, room, {
+                expectedPeerSocketId: to,
+            });
+            if (!membership) {
+                emitSocketError(
+                    socket,
+                    'media:permission:denied',
+                    'FORBIDDEN',
+                    'You are not authorized for this room or peer.'
+                );
+                return;
+            }
+
+            if (membership.peerSocket) {
+                io.to(membership.peerSocket.id).emit('media:permission:denied:remote', {
                     message: 'Other user denied camera/microphone access',
                     room,
                 });
             }
 
-            if (room) {
-                socket.leave(room);
-            }
+            socket.leave(room);
+            removeMatchByRoom(room);
 
-            const userEmail = getEmailBySocketId(socket.id);
-            if (userEmail && removeFromQueueByEmail(userEmail)) {
-                console.log(`Removed ${userEmail} from queue due to permission denial`);
+            if (removeQueueEntryOwnedBy(authUser.email, socket.id)) {
+                console.log(`Removed ${authUser.email} from queue due to permission denial`);
             }
         } catch (error) {
             console.error('Error in media permission denied handler:', error);
         }
     });
 
-    socket.on('skip', ({ to, room }: SkipPayload) => {
-        console.log('Skip call received for:', to, 'in room:', room);
-
+    socket.on('skip', (data: unknown) => {
         try {
-            const userEmail = getEmailBySocketId(socket.id);
-            const remoteEmail = to ? getEmailBySocketId(to) : undefined;
-
-            console.log('User emails:', userEmail, remoteEmail);
-
-            const currentUserIndex = findQueueIndexByEmail(userEmail);
-            const remoteUserIndex = findQueueIndexByEmail(remoteEmail);
-
-            console.log('Queue indices:', currentUserIndex, remoteUserIndex);
-            if (currentUserIndex === -1 && remoteUserIndex === -1) {
-                socket.emit('skip', { room });
-
-                if (to) {
-                    io.to(to).emit('skip', { room });
-                    console.log('Skip event sent to both users');
-                } else {
-                    console.log('Remote socket ID not found');
-                }
-            } else {
-                console.log('One or both users still in queue, handling differently');
-                socket.emit('skip', { room });
-                if (to) {
-                    io.to(to).emit('skip', { room });
-                }
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(socket, 'skip', 'UNAUTHORIZED', 'Authentication required.');
+                return;
             }
+
+            const validation = validateSkipPayload(data);
+            if (!validation.ok) {
+                emitSocketError(socket, 'skip', 'INVALID_PAYLOAD', validation.message);
+                return;
+            }
+
+            const { to, room } = validation.value;
+            const membership = verifyMatchMembership(io, socket, room, {
+                expectedPeerSocketId: to,
+                requireJoined: true,
+            });
+            if (!membership) {
+                emitSocketError(
+                    socket,
+                    'skip',
+                    'FORBIDDEN',
+                    'You are not authorized to skip this room or peer.'
+                );
+                return;
+            }
+
+            console.log('Skip call received for:', membership.peer?.socketId, 'in room:', room);
+
+            socket.emit('skip', { room });
+            if (membership.peerSocket) {
+                io.to(membership.peerSocket.id).emit('skip', { room });
+            }
+
+            removeMatchByRoom(room);
         } catch (error) {
             console.error('Error in skip handler:', error);
             socket.emit('error:call');
-            if (to) {
-                io.to(to).emit('error:call');
-            }
         }
     });
 
-    socket.on('leave:room', ({ room }: LeaveRoomPayload) => {
+    socket.on('leave:room', (data: unknown) => {
+        const authUser = getAuthenticatedUser(socket);
+        if (!authUser) {
+            emitSocketError(socket, 'leave:room', 'UNAUTHORIZED', 'Authentication required.');
+            return;
+        }
+
+        const validation = validateLeaveRoomPayload(data);
+        if (!validation.ok) {
+            emitSocketError(socket, 'leave:room', 'INVALID_PAYLOAD', validation.message);
+            return;
+        }
+
+        const { room } = validation.value;
+        if (room === socket.id || !socket.rooms.has(room)) {
+            return;
+        }
+
         socket.leave(room);
+        markSocketLeftRoom(room, socket.id);
     });
 
-    socket.on('error:call', async ({ to }: TargetSocketPayload) => {
+    socket.on('error:call', (data: unknown) => {
+        const authUser = getAuthenticatedUser(socket);
+        if (!authUser) {
+            emitSocketError(socket, 'error:call', 'UNAUTHORIZED', 'Authentication required.');
+            return;
+        }
+
+        const validation = validateOptionalTargetSocketPayload(data);
+        if (!validation.ok) {
+            emitSocketError(socket, 'error:call', 'INVALID_PAYLOAD', validation.message);
+            return;
+        }
+
         socket.emit('error:call');
-        if (to) {
-            io.to(to).emit('error:call');
+
+        if (validation.value.to) {
+            const peerContext = verifyAuthorizedPeer(io, socket, validation.value.to);
+            if (!peerContext) {
+                emitSocketError(
+                    socket,
+                    'error:call',
+                    'FORBIDDEN',
+                    'Target user is not in your active room.'
+                );
+                return;
+            }
+            io.to(peerContext.peer.socketId).emit('error:call');
         }
     });
 
-    socket.on('browser:closing', ({ user, remote, room }: BrowserClosingPayload) => {
+    socket.on('browser:closing', (data: unknown) => {
         try {
-            console.log(`Browser closing for user: ${user}, remote: ${remote}, room: ${room}`);
-
-            if (removeFromQueueByEmail(user)) {
-                console.log(`Removed ${user} from queue due to browser close`);
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(
+                    socket,
+                    'browser:closing',
+                    'UNAUTHORIZED',
+                    'Authentication required.'
+                );
+                return;
             }
 
-            if (remote) {
-                io.to(remote).emit('user:disconnected:auto_skip', {
+            const validation = validateBrowserClosingPayload(data);
+            if (!validation.ok) {
+                emitSocketError(
+                    socket,
+                    'browser:closing',
+                    'INVALID_PAYLOAD',
+                    validation.message
+                );
+                return;
+            }
+
+            const { remote, room } = validation.value;
+            const membership = verifyMatchMembership(io, socket, room, {
+                expectedPeerSocketId: remote,
+            });
+            if (!membership) {
+                emitSocketError(
+                    socket,
+                    'browser:closing',
+                    'FORBIDDEN',
+                    'You are not authorized for this room or peer.'
+                );
+                return;
+            }
+
+            console.log(
+                `Browser closing for user: ${authUser.email}, remote: ${membership.peer?.socketId}, room: ${room}`
+            );
+
+            if (removeQueueEntryOwnedBy(authUser.email, socket.id)) {
+                console.log(`Removed ${authUser.email} from queue due to browser close`);
+            }
+
+            if (membership.peerSocket) {
+                io.to(membership.peerSocket.id).emit('user:disconnected:auto_skip', {
                     message: 'Other user closed their browser',
                     room,
                     reason: 'browser_close',
                 });
-                console.log(`Notified ${remote} about browser close`);
             }
 
             socket.leave(room);
+            removeMatchByRoom(room);
         } catch (error) {
             console.log('Browser closing handler error:', error);
         }
@@ -133,42 +253,77 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
         }
     });
 
-    socket.on(
-        'disconnect:call',
-        ({ user, remote, room, isReload = false, isStop = false }: DisconnectCallPayload) => {
-            try {
-                console.log(
-                    `Disconnect call: ${user}, remote: ${remote}, room: ${room}, isReload: ${isReload}, isStop: ${isStop}`
+    socket.on('disconnect:call', (data: unknown) => {
+        try {
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(
+                    socket,
+                    'disconnect:call',
+                    'UNAUTHORIZED',
+                    'Authentication required.'
                 );
-
-                removeFromQueueByEmail(user);
-
-                if (remote) {
-                    if (isReload) {
-                        io.to(remote).emit('user:disconnected:auto_skip', {
-                            message: 'Other user refreshed their page',
-                            room,
-                            reason: 'reload',
-                        });
-                    } else if (isStop) {
-                        io.to(remote).emit('user:disconnected:auto_skip', {
-                            message: 'Other user stopped the call',
-                            room,
-                            reason: 'stop',
-                        });
-                    } else {
-                        io.to(remote).emit('user:disconnected:auto_skip', {
-                            message: 'Other user disconnected unexpectedly',
-                            room,
-                            reason: 'disconnect',
-                        });
-                    }
-                }
-
-                socket.emit('disconnect:call');
-            } catch (error) {
-                console.log('Disconnect call error in backend', error);
+                return;
             }
+
+            const validation = validateDisconnectCallPayload(data);
+            if (!validation.ok) {
+                emitSocketError(
+                    socket,
+                    'disconnect:call',
+                    'INVALID_PAYLOAD',
+                    validation.message
+                );
+                return;
+            }
+
+            const { remote, room, isReload = false, isStop = false } = validation.value;
+            const membership = verifyMatchMembership(io, socket, room, {
+                expectedPeerSocketId: remote,
+            });
+            if (!membership) {
+                emitSocketError(
+                    socket,
+                    'disconnect:call',
+                    'FORBIDDEN',
+                    'You are not authorized to disconnect this room or peer.'
+                );
+                return;
+            }
+
+            console.log(
+                `Disconnect call: ${authUser.email}, remote: ${membership.peer?.socketId}, room: ${room}, isReload: ${isReload}, isStop: ${isStop}`
+            );
+
+            removeQueueEntryOwnedBy(authUser.email, socket.id);
+
+            if (membership.peerSocket) {
+                if (isReload) {
+                    io.to(membership.peerSocket.id).emit('user:disconnected:auto_skip', {
+                        message: 'Other user refreshed their page',
+                        room,
+                        reason: 'reload',
+                    });
+                } else if (isStop) {
+                    io.to(membership.peerSocket.id).emit('user:disconnected:auto_skip', {
+                        message: 'Other user stopped the call',
+                        room,
+                        reason: 'stop',
+                    });
+                } else {
+                    io.to(membership.peerSocket.id).emit('user:disconnected:auto_skip', {
+                        message: 'Other user disconnected unexpectedly',
+                        room,
+                        reason: 'disconnect',
+                    });
+                }
+            }
+
+            socket.leave(room);
+            removeMatchByRoom(room);
+            socket.emit('disconnect:call');
+        } catch (error) {
+            console.log('Disconnect call error in backend', error);
         }
-    );
+    });
 }

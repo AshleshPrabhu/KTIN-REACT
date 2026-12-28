@@ -23,7 +23,7 @@ export const SocketProvider: React.FC<SocketProviderProps> = (props) => {
         const socketInstance = io(socketUrl, {
             transports: ['polling', 'websocket'],
             withCredentials: true,
-            autoConnect: true,
+            autoConnect: false,
             timeout: 30000,
             reconnection: true,
             reconnectionAttempts: 5,

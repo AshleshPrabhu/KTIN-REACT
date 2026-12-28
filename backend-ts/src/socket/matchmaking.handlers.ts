@@ -1,36 +1,59 @@
 import { Server, Socket } from 'socket.io';
 import {
-    AddQueuePayload,
-    FindPairPayload,
-    RoomJoinPayload,
-    StopWaitingPayload,
-} from '../types/matchmaking.types';
-import {
     addToQueue,
-    findPairIndex,
+    createMatch,
     findQueueIndexByEmail,
+    getMatchByRoom,
+    getPeerMember,
     getQueue,
-    getQueueUserAt,
-    hasEmailMapping,
-    removeFromQueueAt,
-    removeFromQueueByEmail,
+    getSocketIdByEmail,
+    markSocketJoinedRoom,
+    removeFromQueueBySocketId,
     removeMappingByEmail,
+    removeMappingIfOwnedBy,
+    removeMatchBySocketId,
+    removeQueueEntryOwnedBy,
     setSocketMapping,
     updateQueueUser,
+    verifyMatchMembership,
 } from '../services/matchmaking.service';
 import { generateRoomId } from '../utils/generateRoomId';
+import { getAuthenticatedUser } from './socketAuth.middleware';
+import {
+    emitSocketError,
+    validateOptionalEmailPayload,
+    validateRoomJoinPayload,
+} from './socketValidation';
 
 export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
-    socket.on('add:queue', async (data: AddQueuePayload) => {
+    socket.on('add:queue', (data: unknown) => {
         try {
-            const { email } = data;
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(socket, 'add:queue', 'UNAUTHORIZED', 'Authentication required.');
+                return;
+            }
 
-            if (hasEmailMapping(email)) {
-                const existingSocketId = removeMappingByEmail(email);
+            const validation = validateOptionalEmailPayload(data);
+            if (!validation.ok) {
+                emitSocketError(socket, 'add:queue', 'INVALID_PAYLOAD', validation.message);
+                return;
+            }
 
-                if (existingSocketId) {
-                    io.to(existingSocketId).emit('user:removed', { email });
-                }
+            const { email } = authUser;
+
+            // Clear any prior active match on this socket before re-queueing.
+            const previousMatch = removeMatchBySocketId(socket.id);
+            if (previousMatch) {
+                socket.leave(previousMatch.match.room);
+            }
+
+            const existingSocketId = getSocketIdByEmail(email);
+            if (existingSocketId && existingSocketId !== socket.id) {
+                removeMappingByEmail(email);
+                removeFromQueueBySocketId(existingSocketId);
+                removeMatchBySocketId(existingSocketId);
+                io.to(existingSocketId).emit('user:removed', { email });
             }
 
             const existingJobIndex = findQueueIndexByEmail(email);
@@ -46,19 +69,32 @@ export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
             }
         } catch (error) {
             console.log('add queue error in backend', error);
+            emitSocketError(socket, 'add:queue', 'INVALID_PAYLOAD', 'Failed to join queue.');
         }
     });
 
-    socket.on('stop:waiting', async (data: StopWaitingPayload) => {
+    socket.on('stop:waiting', (data: unknown) => {
         try {
-            const { email } = data;
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(socket, 'stop:waiting', 'UNAUTHORIZED', 'Authentication required.');
+                return;
+            }
+
+            const validation = validateOptionalEmailPayload(data);
+            if (!validation.ok) {
+                emitSocketError(socket, 'stop:waiting', 'INVALID_PAYLOAD', validation.message);
+                return;
+            }
+
+            const { email } = authUser;
             console.log('Stop waiting request received for:', email);
 
-            if (removeFromQueueByEmail(email)) {
+            if (removeQueueEntryOwnedBy(email, socket.id)) {
                 console.log(`Removed ${email} from queue - user stopped waiting`);
             }
 
-            removeMappingByEmail(email);
+            removeMappingIfOwnedBy(email, socket.id);
 
             socket.emit('waiting:stopped', {
                 message: 'Successfully stopped waiting for pair',
@@ -70,43 +106,100 @@ export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
         }
     });
 
-    socket.on('find:pair', async (data: FindPairPayload) => {
+    socket.on('find:pair', (data: unknown) => {
         try {
-            const { email } = data;
-            console.log('Find pair request received for:', email);
-            console.log('Current Queue:', getQueue());
-
-            const currentUserIndex = findQueueIndexByEmail(email);
-            if (currentUserIndex === -1) {
-                console.log(`${email} is already paired or not in the queue.`);
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(socket, 'find:pair', 'UNAUTHORIZED', 'Authentication required.');
+                return;
             }
 
-            const pairIndex = findPairIndex(email);
+            const validation = validateOptionalEmailPayload(data);
+            if (!validation.ok) {
+                emitSocketError(socket, 'find:pair', 'INVALID_PAYLOAD', validation.message);
+                return;
+            }
 
-            if (pairIndex !== -1) {
-                const pair = getQueueUserAt(pairIndex);
+            const { email, userId } = authUser;
+            console.log('Find pair request received for:', email);
+
+            const queue = getQueue();
+            const currentUserIndex = findQueueIndexByEmail(email);
+            if (currentUserIndex === -1 || queue[currentUserIndex]?.socketId !== socket.id) {
+                console.log(`${email} is already paired or not in the queue.`);
+                socket.emit('pair:error', { error: 'User is not queued.' });
+                return;
+            }
+
+            let pairEntry: { email: string; socketId: string; userId: string } | null = null;
+            const staleSocketIds: string[] = [];
+
+            for (const candidate of queue) {
+                if (candidate.email === email || candidate.socketId === socket.id) {
+                    continue;
+                }
+
+                const candidateSocket = io.sockets.sockets.get(candidate.socketId);
+                const candidateUser = candidateSocket
+                    ? getAuthenticatedUser(candidateSocket)
+                    : null;
+
+                if (
+                    !candidateSocket ||
+                    !candidateUser ||
+                    candidateUser.email !== candidate.email ||
+                    candidateUser.userId === userId
+                ) {
+                    staleSocketIds.push(candidate.socketId);
+                    continue;
+                }
+
+                pairEntry = {
+                    email: candidateUser.email,
+                    socketId: candidateSocket.id,
+                    userId: candidateUser.userId,
+                };
+                break;
+            }
+
+            for (const staleId of staleSocketIds) {
+                removeFromQueueBySocketId(staleId);
+            }
+
+            if (pairEntry) {
                 const room = generateRoomId();
-                const randomPick = Math.random() < 0.5 ? 0 : 1;
+                const randomPick: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
+                const pairPick: 0 | 1 = randomPick === 1 ? 0 : 1;
 
-                // Preserves existing splice behavior from index.ts.
-                removeFromQueueAt(currentUserIndex);
-                removeFromQueueAt(pairIndex > currentUserIndex ? pairIndex - 1 : pairIndex);
+                removeQueueEntryOwnedBy(email, socket.id);
+                removeQueueEntryOwnedBy(pairEntry.email, pairEntry.socketId);
 
-                io.to(pair.socketId).emit('pair:found', {
+                createMatch(
+                    room,
+                    { socketId: socket.id, userId, email, num: randomPick },
+                    {
+                        socketId: pairEntry.socketId,
+                        userId: pairEntry.userId,
+                        email: pairEntry.email,
+                        num: pairPick,
+                    }
+                );
+
+                io.to(pairEntry.socketId).emit('pair:found', {
                     email,
                     id: socket.id,
                     room,
-                    num: randomPick === 1 ? 0 : 1,
+                    num: pairPick,
                 });
 
                 io.to(socket.id).emit('pair:found', {
-                    email: pair.email,
-                    id: pair.socketId,
+                    email: pairEntry.email,
+                    id: pairEntry.socketId,
                     room,
                     num: randomPick,
                 });
 
-                console.log(`Paired ${email} with ${pair.email}`);
+                console.log(`Paired ${email} with ${pairEntry.email}`);
             } else {
                 console.log(`No pair found for ${email}, keeping in queue.`);
                 socket.emit('pair:waiting', {
@@ -120,26 +213,68 @@ export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
         }
     });
 
-    socket.on('room:join', (data: RoomJoinPayload) => {
+    socket.on('room:join', (data: unknown) => {
         try {
-            const { room, email, peerEmail, num, remoteUser } = data;
+            const authUser = getAuthenticatedUser(socket);
+            if (!authUser) {
+                emitSocketError(socket, 'room:join', 'UNAUTHORIZED', 'Authentication required.');
+                return;
+            }
+
+            const validation = validateRoomJoinPayload(data);
+            if (!validation.ok) {
+                emitSocketError(socket, 'room:join', 'INVALID_PAYLOAD', validation.message);
+                return;
+            }
+
+            const { room } = validation.value;
+            const membership = verifyMatchMembership(io, socket, room);
+            if (!membership || !membership.peer) {
+                emitSocketError(
+                    socket,
+                    'room:join',
+                    'FORBIDDEN',
+                    'You are not authorized to join this room.'
+                );
+                return;
+            }
+
+            const match = getMatchByRoom(room);
+            const peer = getPeerMember(room, socket.id);
+            if (!match || !peer) {
+                emitSocketError(
+                    socket,
+                    'room:join',
+                    'FORBIDDEN',
+                    'You are not authorized to join this room.'
+                );
+                return;
+            }
+
             socket.join(room);
-            socket.emit('room:join:success', {
-                message: `${email} and ${peerEmail} have joined room ${room}`,
-                participants: [email, peerEmail],
-                num,
-                remoteUser,
+            markSocketJoinedRoom(room, socket.id);
+
+            const verifiedEmail = authUser.email;
+            const verifiedPeerEmail = peer.email;
+            const verifiedNum = membership.caller.num;
+            const verifiedRemoteUser = {
+                id: peer.socketId,
+                email: peer.email,
+            };
+
+            const payload = {
+                message: `${verifiedEmail} and ${verifiedPeerEmail} have joined room ${room}`,
+                participants: [verifiedEmail, verifiedPeerEmail],
+                num: verifiedNum,
+                remoteUser: verifiedRemoteUser,
                 room,
-            });
-            io.to(room).emit('user:joined', {
-                message: `${email} and ${peerEmail} have joined room ${room}`,
-                participants: [email, peerEmail],
-                num,
-                remoteUser,
-                room,
-            });
+            };
+
+            socket.emit('room:join:success', payload);
+            io.to(room).emit('user:joined', payload);
         } catch (error) {
             console.log('room join error', error);
+            emitSocketError(socket, 'room:join', 'INVALID_PAYLOAD', 'Failed to join room.');
         }
     });
 }
