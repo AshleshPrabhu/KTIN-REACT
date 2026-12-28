@@ -87,6 +87,21 @@ function isValidOptionalEmailField(value: unknown): boolean {
     return value === undefined || (typeof value === 'string' && value.length <= MAX_EMAIL_LENGTH);
 }
 
+function validateOptionalSessionId(value: unknown): ValidationResult<string | undefined> {
+    if (value === undefined) return { ok: true, value: undefined };
+    if (
+        typeof value !== 'string' ||
+        value.length === 0 ||
+        value.length > MAX_SOCKET_ID_LENGTH ||
+        value.trim() !== value ||
+        WHITESPACE_REGEX.test(value) ||
+        hasControlChar(value)
+    ) {
+        return { ok: false, message: 'Invalid session id.' };
+    }
+    return { ok: true, value };
+}
+
 function validateSdp(
     value: unknown,
     expectedType: 'offer' | 'answer'
@@ -205,7 +220,12 @@ export function validateCallOfferPayload(data: unknown): ValidationResult<CallOf
     if (!offerResult.ok) {
         return offerResult;
     }
-    return { ok: true, value: { to: data.to, offer: offerResult.value } };
+    const sessionResult = validateOptionalSessionId(data.sessionId);
+    if (!sessionResult.ok) return sessionResult;
+    return {
+        ok: true,
+        value: { to: data.to, offer: offerResult.value, sessionId: sessionResult.value },
+    };
 }
 
 export function validateCallAnswerPayload(data: unknown): ValidationResult<CallAnswerPayload> {
@@ -219,7 +239,9 @@ export function validateCallAnswerPayload(data: unknown): ValidationResult<CallA
     if (!ansResult.ok) {
         return ansResult;
     }
-    return { ok: true, value: { to: data.to, ans: ansResult.value } };
+    const sessionResult = validateOptionalSessionId(data.sessionId);
+    if (!sessionResult.ok) return sessionResult;
+    return { ok: true, value: { to: data.to, ans: ansResult.value, sessionId: sessionResult.value } };
 }
 
 export function validateIceCandidatePayload(data: unknown): ValidationResult<IceCandidatePayload> {
@@ -233,7 +255,16 @@ export function validateIceCandidatePayload(data: unknown): ValidationResult<Ice
     if (!candidateResult.ok) {
         return candidateResult;
     }
-    return { ok: true, value: { to: data.to, candidate: candidateResult.value } };
+    const sessionResult = validateOptionalSessionId(data.sessionId);
+    if (!sessionResult.ok) return sessionResult;
+    return {
+        ok: true,
+        value: {
+            to: data.to,
+            candidate: candidateResult.value,
+            sessionId: sessionResult.value,
+        },
+    };
 }
 
 export function validateTargetSocketPayload(data: unknown): ValidationResult<TargetSocketPayload> {
@@ -243,7 +274,9 @@ export function validateTargetSocketPayload(data: unknown): ValidationResult<Tar
     if (!isValidSocketId(data.to)) {
         return { ok: false, message: 'Invalid target socket id.' };
     }
-    return { ok: true, value: { to: data.to } };
+    const sessionResult = validateOptionalSessionId(data.sessionId);
+    if (!sessionResult.ok) return sessionResult;
+    return { ok: true, value: { to: data.to, sessionId: sessionResult.value } };
 }
 
 export function validateOptionalTargetSocketPayload(
@@ -323,11 +356,14 @@ export function validateSkipPayload(data: unknown): ValidationResult<SkipPayload
     if (data.to !== undefined && !isValidSocketId(data.to)) {
         return { ok: false, message: 'Invalid target socket id.' };
     }
+    const sessionResult = validateOptionalSessionId(data.sessionId);
+    if (!sessionResult.ok) return sessionResult;
     return {
         ok: true,
         value: {
             room: data.room,
             to: data.to as string | undefined,
+            sessionId: sessionResult.value,
         },
     };
 }
@@ -354,11 +390,14 @@ export function validateMediaPermissionDeniedPayload(
     if (data.to !== undefined && !isValidSocketId(data.to)) {
         return { ok: false, message: 'Invalid target socket id.' };
     }
+    const sessionResult = validateOptionalSessionId(data.sessionId);
+    if (!sessionResult.ok) return sessionResult;
     return {
         ok: true,
         value: {
             room: data.room,
             to: data.to as string | undefined,
+            sessionId: sessionResult.value,
         },
     };
 }

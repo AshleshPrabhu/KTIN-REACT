@@ -24,7 +24,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { to, offer } = validation.value;
+            const { to, offer, sessionId } = validation.value;
             const peerContext = verifyAuthorizedPeer(io, socket, to);
             if (!peerContext) {
                 emitSocketError(
@@ -40,6 +40,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 id: socket.id,
                 offer,
                 email: authUser.email,
+                sessionId,
             });
         } catch (error) {
             console.log('user call error in backend', error);
@@ -61,7 +62,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { to, ans } = validation.value;
+            const { to, ans, sessionId } = validation.value;
             const peerContext = verifyAuthorizedPeer(io, socket, to);
             if (!peerContext) {
                 emitSocketError(
@@ -77,6 +78,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 id: socket.id,
                 ans,
                 email: authUser.email,
+                sessionId,
             });
             io.to(socket.id).emit('call:accepted:urs', {
                 id: socket.id,
@@ -111,7 +113,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { to, offer } = validation.value;
+            const { to, offer, sessionId } = validation.value;
             const peerContext = verifyAuthorizedPeer(io, socket, to);
             if (!peerContext) {
                 emitSocketError(
@@ -127,6 +129,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 id: socket.id,
                 offer,
                 email: authUser.email,
+                sessionId,
             });
         } catch (error) {
             console.log('peer negotiation error in backend', error);
@@ -163,7 +166,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { to, ans } = validation.value;
+            const { to, ans, sessionId } = validation.value;
             const peerContext = verifyAuthorizedPeer(io, socket, to);
             if (!peerContext) {
                 emitSocketError(
@@ -179,6 +182,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 id: socket.id,
                 ans,
                 email: authUser.email,
+                sessionId,
             });
         } catch (error) {
             console.log('peer nego done error in backend', error);
@@ -215,7 +219,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { to } = validation.value;
+            const { to, sessionId } = validation.value;
             const peerContext = verifyAuthorizedPeer(io, socket, to);
             if (!peerContext) {
                 emitSocketError(
@@ -230,6 +234,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
             io.to(peerContext.peer.socketId).emit('peer:negotiation:final:done', {
                 id: socket.id,
                 email: authUser.email,
+                sessionId,
             });
         } catch (error) {
             console.log('peer nego final error in backend ', error);
@@ -256,7 +261,7 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { candidate, to } = validation.value;
+            const { candidate, to, sessionId } = validation.value;
             const peerContext = verifyAuthorizedPeer(io, socket, to);
             if (!peerContext) {
                 emitSocketError(
@@ -268,7 +273,9 @@ export function registerSignalingHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            socket.to(peerContext.peer.socketId).emit('ice-candidate', { candidate });
+            socket
+                .to(peerContext.peer.socketId)
+                .emit('ice-candidate', { candidate, sessionId });
         } catch (error) {
             console.log('ice candidate error in backend', error);
             emitSocketError(
