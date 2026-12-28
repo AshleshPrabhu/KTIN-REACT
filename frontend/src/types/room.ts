@@ -91,20 +91,7 @@ export interface AutoSkipPayload {
     reason: string;
 }
 
-const DEFAULT_MESSAGES: readonly Message[] = [
-    { text: 'Hey! How are you?', time: '10:30 AM', sender: 'remote' },
-    {
-        text: "I'm good, thanks! Ready for the chat?",
-        time: '10:31 AM',
-        sender: 'user',
-    },
-    { text: "Yes, let's start!", time: '10:31 AM', sender: 'remote' },
-    {
-        text: 'Great! I have some ideas to discuss',
-        time: '10:32 AM',
-        sender: 'user',
-    },
-];
+const DEFAULT_MESSAGES: readonly Message[] = [];
 
 export function getDefaultMessages(): Message[] {
     return DEFAULT_MESSAGES.map((msg) => ({ ...msg }));

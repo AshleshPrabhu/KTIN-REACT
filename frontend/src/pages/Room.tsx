@@ -1,4 +1,6 @@
+import axios from 'axios';
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSocket } from '../../context/SocketProvider';
 import CallControls from '../components/room/CallControls';
 import ChatPanel from '../components/room/ChatPanel';
@@ -13,6 +15,7 @@ import type { RemoteUser } from '../types/room';
 function Room() {
     const socket = useSocket();
     const { user } = useCurrentUser();
+    const navigate = useNavigate();
 
     useEffect(() => {
         if (user && socket && !socket.connected) {
@@ -26,7 +29,6 @@ function Room() {
     const [remoteUser, setRemoteUser] = useState<RemoteUser | null>(null);
     const [myStream, setMyStream] = useState<MediaStream | null>(null);
     const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
-    const [isVideoExpanded, setIsVideoExpanded] = useState(true);
 
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const myVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -100,42 +102,69 @@ function Room() {
         scheduleTimeout,
     });
 
-    return (
-        <div className="h-screen bg-gradient-to-b from-black to-zinc-900 overflow-hidden">
-            <div className="h-full max-w-7xl mx-auto p-2 sm:p-4">
-                <div className="h-full flex flex-col lg:grid lg:grid-cols-2 gap-3 sm:gap-4">
-                    <div className="flex flex-col gap-3 sm:gap-4 order-1 flex-[3] lg:flex-none h-full lg:h-auto">
-                        <VideoPanel
-                            variant="remote"
-                            videoRef={videoRef}
-                            isWaitingForPair={isWaitingForPair}
-                        />
-                        <CallControls
-                            isStart={isStart}
-                            isWaitingForPair={isWaitingForPair}
-                            onStartStop={handleStartStop}
-                            onSkip={handleSkip}
-                        />
-                    </div>
+    const handleLogout = async () => {
+        try {
+            const backendUrl = 'https://ktin-react.onrender.com';
+            await axios.post(
+                `${backendUrl}/api/v1/users/logout`,
+                {},
+                {
+                    withCredentials: true,
+                }
+            );
+            if (socket) {
+                socket.disconnect();
+            }
+            navigate('/');
+        } catch (error) {
+            console.error('Logout failed:', error);
+            navigate('/');
+        }
+    };
 
-                    <div className="flex flex-col gap-3 sm:gap-4 order-2 flex-[2] lg:flex-none h-full lg:h-auto">
-                        <VideoPanel
-                            variant="local"
-                            videoRef={myVideoRef}
-                            stream={myStream}
-                            isExpanded={isVideoExpanded}
-                            onToggleExpand={() => setIsVideoExpanded((prev) => !prev)}
-                        />
-                        <ChatPanel
-                            messages={messages}
-                            message={message}
-                            isStart={isStart}
-                            messagesEndRef={messagesEndRef}
-                            onInputChange={handleInputChange}
-                            onSendMessage={handleSendMessage}
-                            onScrollToBottom={scrollToBottom}
-                        />
-                    </div>
+    return (
+        <div className="h-dvh bg-[#000000] flex flex-col px-6 py-4 pb-6 gap-4 overflow-hidden">
+            <header className="flex items-center justify-between flex-shrink-0">
+                <span className="text-xl font-semibold text-[#EDEDED]">KTIN</span>
+                <button
+                    className="text-[#EDEDED] hover:text-white transition-colors min-h-[44px] px-4 border border-[#262626] rounded-md focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
+                    onClick={handleLogout}
+                    aria-label="Log out"
+                >
+                    Log out
+                </button>
+            </header>
+
+            <div className="flex-1 grid lg:grid-cols-[minmax(0,1fr)_320px] gap-4 min-h-0">
+                <div className="flex flex-col gap-4 min-w-0 min-h-0">
+                    <VideoPanel
+                        variant="remote"
+                        videoRef={videoRef}
+                        myVideoRef={myVideoRef}
+                        myStream={myStream}
+                        isWaitingForPair={isWaitingForPair}
+                        isStart={isStart}
+                    />
+                    <CallControls
+                        isStart={isStart}
+                        isWaitingForPair={isWaitingForPair}
+                        myStream={myStream}
+                        onStartStop={handleStartStop}
+                        onSkip={handleSkip}
+                    />
+                </div>
+
+                <div className="min-w-0 min-h-0">
+                    <ChatPanel
+                        messages={messages}
+                        message={message}
+                        isStart={isStart}
+                        isWaitingForPair={isWaitingForPair}
+                        messagesEndRef={messagesEndRef}
+                        onInputChange={handleInputChange}
+                        onSendMessage={handleSendMessage}
+                        onScrollToBottom={scrollToBottom}
+                    />
                 </div>
             </div>
         </div>

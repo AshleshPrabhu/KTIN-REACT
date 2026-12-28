@@ -1,57 +1,93 @@
 import type { MouseEvent } from 'react';
-import { Pause, Play, SkipForward, X } from 'lucide-react';
-import { Button } from '../../../components/ui/button';
+import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
+import { useState, useEffect } from 'react';
 
 interface CallControlsProps {
     isStart: boolean;
     isWaitingForPair: boolean;
+    myStream: MediaStream | null;
     onStartStop: (e: MouseEvent<HTMLButtonElement>) => void;
     onSkip: (e: MouseEvent<HTMLButtonElement>) => void;
 }
 
-function CallControls({ isStart, isWaitingForPair, onStartStop, onSkip }: CallControlsProps) {
+function CallControls({ isStart, isWaitingForPair, myStream, onStartStop, onSkip }: CallControlsProps) {
+    const [isMuted, setIsMuted] = useState(false);
+    const [isCameraOff, setIsCameraOff] = useState(false);
+
+    useEffect(() => {
+        setIsMuted(false);
+        setIsCameraOff(false);
+    }, [myStream]);
+
+    const handleMuteToggle = () => {
+        if (myStream) {
+            const audioTrack = myStream.getAudioTracks()[0];
+            if (audioTrack) {
+                audioTrack.enabled = !audioTrack.enabled;
+                setIsMuted(!audioTrack.enabled);
+            }
+        }
+    };
+
+    const handleCameraToggle = () => {
+        if (myStream) {
+            const videoTrack = myStream.getVideoTracks()[0];
+            if (videoTrack) {
+                videoTrack.enabled = !videoTrack.enabled;
+                setIsCameraOff(!videoTrack.enabled);
+            }
+        }
+    };
+
     return (
-        <div className="bg-zinc-900/50 rounded-lg border border-zinc-800 overflow-hidden flex-shrink-0 h-[60px] sm:h-[70px] lg:h-[80px]">
-            <div className="flex items-center justify-center space-x-3 sm:space-x-4 lg:space-x-6 h-full px-3 sm:px-4 lg:px-6">
-                <Button
-                    className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 overflow-hidden transition-all duration-300 ${
-                        isWaitingForPair
-                            ? 'bg-red-500 hover:bg-red-600'
-                            : isStart
-                              ? 'bg-red-600 hover:bg-red-700'
-                              : 'bg-[#00E8FF] hover:bg-[#00E8FF]/80'
-                    } text-white rounded-full min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0`}
+        <div className="flex items-center justify-center gap-2.5 flex-shrink-0">
+            {!isStart && !isWaitingForPair ? (
+                <button
+                    className="bg-[#FFFFFF] text-[#000000] hover:bg-[#EDEDED] rounded-md h-11 px-10 font-medium focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
                     onClick={onStartStop}
                 >
-                    <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-                        {isWaitingForPair ? (
-                            <X className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                        ) : isStart ? (
-                            <Pause className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                        ) : (
-                            <Play className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                        )}
-                        <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
-                            {isWaitingForPair ? 'Stop Waiting' : isStart ? 'Stop' : 'Start'}
-                        </span>
-                    </div>
-                </Button>
-
-                <Button
-                    className={`relative group h-10 sm:h-11 lg:h-12 px-3 sm:px-4 lg:px-6 bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-full overflow-hidden min-w-[70px] sm:min-w-[90px] lg:min-w-[120px] flex-shrink-0 transition-all duration-300 ${
-                        !isStart ? 'cursor-not-allowed opacity-50' : ''
-                    }`}
-                    onClick={onSkip}
-                    disabled={!isStart}
+                    Start
+                </button>
+            ) : isWaitingForPair ? (
+                <button
+                    className="bg-[#FFFFFF] text-[#000000] hover:bg-[#EDEDED] rounded-md h-11 px-10 font-medium focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
+                    onClick={onStartStop}
                 >
-                    <div className="relative flex items-center justify-center space-x-1 sm:space-x-2">
-                        <SkipForward className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5" />
-                        <span className="text-xs sm:text-sm lg:text-base font-medium whitespace-nowrap">
-                            Skip
-                        </span>
-                    </div>
-                </Button>
-            </div>
+                    Cancel
+                </button>
+            ) : (
+                <>
+                    <button
+                        className="bg-[#0A0A0A] border border-[#262626] text-[#EDEDED] hover:bg-[#1A1A1A] rounded-md h-11 px-5 font-medium flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
+                        onClick={handleMuteToggle}
+                        aria-label={isMuted ? 'Unmute' : 'Mute'}
+                    >
+                        {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                        <span>{isMuted ? 'Unmute' : 'Mute'}</span>
+                    </button>
+                    <button
+                        className="bg-[#0A0A0A] border border-[#262626] text-[#EDEDED] hover:bg-[#1A1A1A] rounded-md h-11 px-5 font-medium flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
+                        onClick={handleCameraToggle}
+                        aria-label={isCameraOff ? 'Turn camera on' : 'Turn camera off'}
+                    >
+                        {isCameraOff ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
+                        <span>{isCameraOff ? 'Camera on' : 'Camera off'}</span>
+                    </button>
+                    <button
+                        className="bg-[#FFFFFF] text-[#000000] hover:bg-[#EDEDED] rounded-md h-11 px-10 font-medium focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
+                        onClick={onSkip}
+                        aria-label="Skip to next person"
+                    >
+                        Next
+                    </button>
+                    <button
+                        className="bg-[#0A0A0A] text-[#FF6166] hover:bg-[#FF6166]/10 rounded-md h-11 px-5 font-medium focus:outline-none focus:ring-2 focus:ring-[#FF6166]"
+                        onClick={onStartStop}
+                    >
+                        Stop
+                    </button>
+                </>
+            )}
         </div>
     );
 }

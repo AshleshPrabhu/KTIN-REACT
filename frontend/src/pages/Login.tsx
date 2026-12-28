@@ -2,7 +2,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import axios from 'axios';
-import { Eye, EyeOff, Loader2, VideoIcon } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -71,19 +71,18 @@ function Login() {
         }
     };
     return (
-        <div className="min-h-screen bg-gradient-to-b from-black to-zinc-900 flex flex-col items-center justify-center p-4">
+        <div className="min-h-screen bg-[#000000] flex flex-col items-center justify-center p-4">
             <div className="w-full max-w-md">
-                <div className="flex items-center justify-center mb-8">
-                    <VideoIcon className="h-8 w-8 text-[#00E8FF]" />
-                    <span className="ml-2 text-xl font-bold text-white">KTIN</span>
+                <div className="mb-8 text-center">
+                    <span className="text-2xl font-semibold text-[#EDEDED]">KTIN</span>
                 </div>
 
-                <div className="bg-zinc-900/50 p-8 rounded-lg border border-zinc-800 backdrop-blur-sm">
-                    <h2 className="text-2xl font-bold text-white mb-6 text-center">Welcome Back</h2>
+                <div className="space-y-6">
+                    <h2 className="text-2xl font-semibold text-[#EDEDED] text-center">Log in</h2>
 
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="email" className="text-white">
+                            <Label htmlFor="email" className="text-[#EDEDED]">
                                 Email
                             </Label>
                             <Input
@@ -91,13 +90,13 @@ function Login() {
                                 type="email"
                                 placeholder="Enter your email"
                                 value={email}
-                                onChange={(e: any) => setEmail(e.target.value)}
-                                className="bg-zinc-800 border-zinc-700 text-white"
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+                                className="bg-[#0A0A0A] border-[#262626] text-[#EDEDED] rounded-md min-h-[44px] focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <Label htmlFor="password" className="text-white">
+                            <Label htmlFor="password" className="text-[#EDEDED]">
                                 Password
                             </Label>
                             <div className="relative">
@@ -106,13 +105,14 @@ function Login() {
                                     type={showPassword ? 'text' : 'password'}
                                     placeholder="Enter your password"
                                     value={password}
-                                    onChange={(e: any) => setPassword(e.target.value)}
-                                    className="bg-zinc-800 border-zinc-700 text-white pr-10"
+                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+                                    className="bg-[#0A0A0A] border-[#262626] text-[#EDEDED] rounded-md pr-10 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-[#EDEDED]"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white transition-colors"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8F8F8F] hover:text-[#EDEDED] transition-colors min-h-[44px] flex items-center focus:outline-none focus:ring-2 focus:ring-[#EDEDED] rounded"
+                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                                 >
                                     {showPassword ? (
                                         <EyeOff className="h-5 w-5" />
@@ -125,7 +125,7 @@ function Login() {
 
                         <Button
                             type="submit"
-                            className="w-full bg-[#00E8FF] hover:bg-[#00E8FF]/80 text-white rounded-md flex"
+                            className="w-full bg-[#FFFFFF] text-[#000000] hover:bg-[#EDEDED] rounded-md min-h-[44px] flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#EDEDED] focus:ring-offset-2 focus:ring-offset-black"
                             disabled={loading}
                         >
                             {loading ? (
@@ -134,19 +134,19 @@ function Login() {
                                     Logging in...
                                 </>
                             ) : (
-                                'Login'
+                                'Log in'
                             )}
                         </Button>
                     </form>
 
-                    <div className="mt-6 text-center text-zinc-400">
+                    <div className="text-center text-[#8F8F8F]">
                         Don't have an account?{' '}
-                        <Button
-                            className="text-[#00E8FF] hover:text-[#00E8FF]/80"
+                        <button
+                            className="text-[#EDEDED] hover:underline focus:outline-none focus:ring-2 focus:ring-[#EDEDED] rounded px-1"
                             onClick={() => navigate('/signup')}
                         >
                             Sign up
-                        </Button>
+                        </button>
                     </div>
                 </div>
             </div>
