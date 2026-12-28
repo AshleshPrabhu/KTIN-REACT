@@ -114,20 +114,48 @@ export function findQueueIndexByEmail(email: string | undefined): number {
 }
 
 export function findQueueIndexBySocketId(socketId: string): number {
+    if (!socketId) return -1;
     return userQueue.findIndex((job: QueueUser) => job.socketId === socketId);
 }
 
 export function findPairIndex(email: string): number {
+    if (!email) return -1;
     return userQueue.findIndex((job: QueueUser) => job.email !== email);
 }
 
 export function addToQueue(email: string, socketId: string): void {
-    userQueue.push({ email, socketId });
+    if (!email || !socketId) return;
+
+    let keptIndex = -1;
+    for (let i = 0; i < userQueue.length; ) {
+        const entry = userQueue[i];
+        if (entry.email === email || entry.socketId === socketId) {
+            if (keptIndex === -1) {
+                userQueue[i] = { email, socketId };
+                keptIndex = i;
+                i++;
+            } else {
+                userQueue.splice(i, 1);
+            }
+        } else {
+            i++;
+        }
+    }
+
+    if (keptIndex === -1) {
+        userQueue.push({ email, socketId });
+    }
 }
 
 export function updateQueueUser(index: number, email: string, socketId: string): void {
-    if (index < 0 || index >= userQueue.length) return;
+    if (!email || !socketId || index < 0 || index >= userQueue.length) return;
     userQueue[index] = { email, socketId };
+
+    for (let i = userQueue.length - 1; i >= 0; i--) {
+        if (i !== index && (userQueue[i].email === email || userQueue[i].socketId === socketId)) {
+            userQueue.splice(i, 1);
+        }
+    }
 }
 
 export function removeFromQueueAt(index: number): void {
@@ -136,37 +164,57 @@ export function removeFromQueueAt(index: number): void {
 }
 
 export function removeFromQueueByEmail(email: string): boolean {
-    const index = findQueueIndexByEmail(email);
-    if (index !== -1) {
-        userQueue.splice(index, 1);
-        return true;
+    if (!email) return false;
+    let removed = false;
+    for (let i = userQueue.length - 1; i >= 0; i--) {
+        if (userQueue[i].email === email) {
+            userQueue.splice(i, 1);
+            removed = true;
+        }
     }
-    return false;
+    return removed;
 }
 
 export function removeQueueEntryOwnedBy(email: string, socketId: string): boolean {
-    const index = userQueue.findIndex(
-        (job: QueueUser) => job.email === email && job.socketId === socketId
-    );
-    if (index !== -1) {
-        userQueue.splice(index, 1);
-        return true;
+    if (!email || !socketId) return false;
+    let removed = false;
+    for (let i = userQueue.length - 1; i >= 0; i--) {
+        if (userQueue[i].email === email && userQueue[i].socketId === socketId) {
+            userQueue.splice(i, 1);
+            removed = true;
+        }
     }
-    return false;
+    return removed;
 }
 
 export function removeFromQueueBySocketId(socketId: string): boolean {
-    const index = findQueueIndexBySocketId(socketId);
-    if (index !== -1) {
-        userQueue.splice(index, 1);
-        return true;
+    if (!socketId) return false;
+    let removed = false;
+    for (let i = userQueue.length - 1; i >= 0; i--) {
+        if (userQueue[i].socketId === socketId) {
+            userQueue.splice(i, 1);
+            removed = true;
+        }
     }
-    return false;
+    return removed;
 }
 
 export function createMatch(room: string, first: MatchMember, second: MatchMember): MatchRecord {
-    removeMatchBySocketId(first.socketId);
-    removeMatchBySocketId(second.socketId);
+    if (!room) {
+        throw new Error('Match room id is required.');
+    }
+    if (!first.socketId || !second.socketId || first.socketId === second.socketId) {
+        throw new Error('Match must contain two distinct sockets.');
+    }
+    if (first.userId === second.userId || first.email === second.email) {
+        throw new Error('Cannot pair a user with themselves.');
+    }
+    if (activeRoomBySocketId.has(first.socketId) || activeRoomBySocketId.has(second.socketId)) {
+        throw new Error('Socket is already assigned to an active match.');
+    }
+    if (matchesByRoom.has(room)) {
+        throw new Error(`Match room "${room}" already exists.`);
+    }
 
     const members = new Map<string, MatchMember>([
         [first.socketId, first],
@@ -238,11 +286,47 @@ export function markSocketLeftRoom(room: string, socketId: string): boolean {
     return true;
 }
 
+export function leaveMatchRoom(io: Server | undefined, match: MatchRecord): void {
+    match.joinedSockets.clear();
+    if (!io) return;
+
+    for (const member of match.members.values()) {
+        const memberSocket = io.sockets.sockets.get(member.socketId);
+        if (memberSocket) {
+            memberSocket.leave(match.room);
+        }
+    }
+}
+
+export function getVerifiedPeerSocket(
+    io: Server,
+    peer: MatchMember | undefined
+): Socket | undefined {
+    if (!peer) return undefined;
+
+    const candidateSocket = io.sockets.sockets.get(peer.socketId);
+    if (!candidateSocket || candidateSocket.connected === false) {
+        return undefined;
+    }
+
+    const candidateUser = getAuthenticatedUser(candidateSocket);
+    if (
+        !candidateUser ||
+        candidateUser.userId !== peer.userId ||
+        candidateUser.email !== peer.email
+    ) {
+        return undefined;
+    }
+
+    return candidateSocket;
+}
+
 export function removeMatchByRoom(room: string): MatchRecord | undefined {
     const match = matchesByRoom.get(room);
     if (!match) return undefined;
 
     matchesByRoom.delete(room);
+    match.joinedSockets.clear();
     for (const member of match.members.values()) {
         if (activeRoomBySocketId.get(member.socketId) === room) {
             activeRoomBySocketId.delete(member.socketId);

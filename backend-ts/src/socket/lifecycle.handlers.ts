@@ -1,6 +1,8 @@
 import { Server, Socket } from 'socket.io';
 import { SocketErrorPayload } from '../types/socket.types';
 import {
+    getMatchByRoom,
+    leaveMatchRoom,
     markSocketLeftRoom,
     removeMatchByRoom,
     removeQueueEntryOwnedBy,
@@ -26,7 +28,7 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
     socket.on('error', (err: SocketErrorPayload) => {
         try {
             console.error(`Socket Error: ${err?.message ?? 'Unknown error'}`);
-            cleanupSocketOnError(socket.id);
+            cleanupSocketOnError(socket.id, io);
         } catch {
             console.log('error occured');
         }
@@ -57,6 +59,10 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
             }
 
             const { to, room } = validation.value;
+            if (!getMatchByRoom(room)) {
+                return;
+            }
+
             const membership = verifyMatchMembership(io, socket, room, {
                 expectedPeerSocketId: to,
             });
@@ -70,18 +76,21 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
+            const removedMatch = removeMatchByRoom(room);
+            if (!removedMatch) {
+                return;
+            }
+            leaveMatchRoom(io, removedMatch);
+
+            if (removeQueueEntryOwnedBy(authUser.email, socket.id)) {
+                console.log(`Removed ${authUser.email} from queue due to permission denial`);
+            }
+
             if (membership.peerSocket) {
                 io.to(membership.peerSocket.id).emit('media:permission:denied:remote', {
                     message: 'Other user denied camera/microphone access',
                     room,
                 });
-            }
-
-            socket.leave(room);
-            removeMatchByRoom(room);
-
-            if (removeQueueEntryOwnedBy(authUser.email, socket.id)) {
-                console.log(`Removed ${authUser.email} from queue due to permission denial`);
             }
         } catch (error) {
             console.error('Error in media permission denied handler:', error);
@@ -103,6 +112,10 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
             }
 
             const { to, room } = validation.value;
+            if (!getMatchByRoom(room)) {
+                return;
+            }
+
             const membership = verifyMatchMembership(io, socket, room, {
                 expectedPeerSocketId: to,
                 requireJoined: true,
@@ -117,14 +130,18 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
+            const removedMatch = removeMatchByRoom(room);
+            if (!removedMatch) {
+                return;
+            }
+            leaveMatchRoom(io, removedMatch);
+
             console.log('Skip call received for:', membership.peer?.socketId, 'in room:', room);
 
             socket.emit('skip', { room });
             if (membership.peerSocket) {
                 io.to(membership.peerSocket.id).emit('skip', { room });
             }
-
-            removeMatchByRoom(room);
         } catch (error) {
             console.error('Error in skip handler:', error);
             socket.emit('error:call');
@@ -145,11 +162,13 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
         }
 
         const { room } = validation.value;
-        if (room === socket.id || !socket.rooms.has(room)) {
+        if (room === socket.id) {
             return;
         }
 
-        socket.leave(room);
+        if (socket.rooms.has(room)) {
+            socket.leave(room);
+        }
         markSocketLeftRoom(room, socket.id);
     });
 
@@ -208,6 +227,10 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
             }
 
             const { remote, room } = validation.value;
+            if (!getMatchByRoom(room)) {
+                return;
+            }
+
             const membership = verifyMatchMembership(io, socket, room, {
                 expectedPeerSocketId: remote,
             });
@@ -220,6 +243,12 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 );
                 return;
             }
+
+            const removedMatch = removeMatchByRoom(room);
+            if (!removedMatch) {
+                return;
+            }
+            leaveMatchRoom(io, removedMatch);
 
             console.log(
                 `Browser closing for user: ${authUser.email}, remote: ${membership.peer?.socketId}, room: ${room}`
@@ -236,9 +265,6 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                     reason: 'browser_close',
                 });
             }
-
-            socket.leave(room);
-            removeMatchByRoom(room);
         } catch (error) {
             console.log('Browser closing handler error:', error);
         }
@@ -247,7 +273,7 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
     socket.on('disconnect', (reason) => {
         try {
             console.log(`Socket Disconnected: ${socket.id}, Reason: ${reason}`);
-            cleanupSocketOnDisconnect(socket, reason);
+            cleanupSocketOnDisconnect(socket, reason, io);
         } catch (error) {
             console.log('Error during disconnect cleanup:', error);
         }
@@ -278,6 +304,10 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
             }
 
             const { remote, room, isReload = false, isStop = false } = validation.value;
+            if (!getMatchByRoom(room)) {
+                return;
+            }
+
             const membership = verifyMatchMembership(io, socket, room, {
                 expectedPeerSocketId: remote,
             });
@@ -290,6 +320,13 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 );
                 return;
             }
+
+            const removedMatch = removeMatchByRoom(room);
+            if (!removedMatch) {
+                // Idempotent: match already removed
+                return;
+            }
+            leaveMatchRoom(io, removedMatch);
 
             console.log(
                 `Disconnect call: ${authUser.email}, remote: ${membership.peer?.socketId}, room: ${room}, isReload: ${isReload}, isStop: ${isStop}`
@@ -319,8 +356,6 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 }
             }
 
-            socket.leave(room);
-            removeMatchByRoom(room);
             socket.emit('disconnect:call');
         } catch (error) {
             console.log('Disconnect call error in backend', error);

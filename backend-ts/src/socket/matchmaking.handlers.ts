@@ -3,10 +3,13 @@ import {
     addToQueue,
     createMatch,
     findQueueIndexByEmail,
+    getActiveRoomBySocketId,
     getMatchByRoom,
     getPeerMember,
     getQueue,
     getSocketIdByEmail,
+    getVerifiedPeerSocket,
+    leaveMatchRoom,
     markSocketJoinedRoom,
     removeFromQueueBySocketId,
     removeMappingByEmail,
@@ -42,17 +45,37 @@ export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
 
             const { email } = authUser;
 
-            // Clear any prior active match on this socket before re-queueing.
             const previousMatch = removeMatchBySocketId(socket.id);
             if (previousMatch) {
-                socket.leave(previousMatch.match.room);
+                leaveMatchRoom(io, previousMatch.match);
+                const previousPeerSocket = getVerifiedPeerSocket(io, previousMatch.peer);
+                if (previousPeerSocket && previousPeerSocket.id !== socket.id) {
+                    io.to(previousPeerSocket.id).emit('user:disconnected:auto_skip', {
+                        email,
+                        socketId: socket.id,
+                        reason: 'disconnect',
+                        room: previousMatch.match.room,
+                    });
+                }
             }
 
             const existingSocketId = getSocketIdByEmail(email);
             if (existingSocketId && existingSocketId !== socket.id) {
                 removeMappingByEmail(email);
                 removeFromQueueBySocketId(existingSocketId);
-                removeMatchBySocketId(existingSocketId);
+                const existingMatch = removeMatchBySocketId(existingSocketId);
+                if (existingMatch) {
+                    leaveMatchRoom(io, existingMatch.match);
+                    const existingPeerSocket = getVerifiedPeerSocket(io, existingMatch.peer);
+                    if (existingPeerSocket && existingPeerSocket.id !== existingSocketId) {
+                        io.to(existingPeerSocket.id).emit('user:disconnected:auto_skip', {
+                            email,
+                            socketId: existingSocketId,
+                            reason: 'disconnect',
+                            room: existingMatch.match.room,
+                        });
+                    }
+                }
                 io.to(existingSocketId).emit('user:removed', { email });
             }
 
@@ -125,9 +148,21 @@ export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
 
             const queue = getQueue();
             const currentUserIndex = findQueueIndexByEmail(email);
-            if (currentUserIndex === -1 || queue[currentUserIndex]?.socketId !== socket.id) {
+            const mappedCallerSocketId = getSocketIdByEmail(email);
+            if (
+                currentUserIndex === -1 ||
+                queue[currentUserIndex]?.socketId !== socket.id ||
+                (mappedCallerSocketId !== undefined && mappedCallerSocketId !== socket.id)
+            ) {
                 console.log(`${email} is already paired or not in the queue.`);
                 socket.emit('pair:error', { error: 'User is not queued.' });
+                return;
+            }
+
+            if (getActiveRoomBySocketId(socket.id)) {
+                removeQueueEntryOwnedBy(email, socket.id);
+                console.log(`${email} already has an active pair.`);
+                socket.emit('pair:error', { error: 'User is already paired.' });
                 return;
             }
 
@@ -143,14 +178,22 @@ export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
                 const candidateUser = candidateSocket
                     ? getAuthenticatedUser(candidateSocket)
                     : null;
+                const mappedCandidateSocketId = getSocketIdByEmail(candidate.email);
 
                 if (
                     !candidateSocket ||
+                    candidateSocket.connected === false ||
                     !candidateUser ||
                     candidateUser.email !== candidate.email ||
-                    candidateUser.userId === userId
+                    (mappedCandidateSocketId !== undefined &&
+                        mappedCandidateSocketId !== candidate.socketId) ||
+                    getActiveRoomBySocketId(candidate.socketId) !== undefined
                 ) {
                     staleSocketIds.push(candidate.socketId);
+                    continue;
+                }
+
+                if (candidateUser.userId === userId || candidateUser.email === email) {
                     continue;
                 }
 
@@ -166,13 +209,35 @@ export function registerMatchmakingHandlers(io: Server, socket: Socket): void {
                 removeFromQueueBySocketId(staleId);
             }
 
-            if (pairEntry) {
-                const room = generateRoomId();
+            if (
+                pairEntry &&
+                pairEntry.socketId !== socket.id &&
+                pairEntry.userId !== userId &&
+                pairEntry.email !== email
+            ) {
+                const removedCaller = removeQueueEntryOwnedBy(email, socket.id);
+                if (!removedCaller) {
+                    socket.emit('pair:error', { error: 'User is not queued.' });
+                    return;
+                }
+
+                const removedPair = removeQueueEntryOwnedBy(pairEntry.email, pairEntry.socketId);
+                if (!removedPair) {
+                    addToQueue(email, socket.id);
+                    socket.emit('pair:waiting', {
+                        message: 'Waiting for a pair...',
+                        email,
+                    });
+                    return;
+                }
+
+                let room = generateRoomId();
+                while (getMatchByRoom(room)) {
+                    room = generateRoomId();
+                }
+
                 const randomPick: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
                 const pairPick: 0 | 1 = randomPick === 1 ? 0 : 1;
-
-                removeQueueEntryOwnedBy(email, socket.id);
-                removeQueueEntryOwnedBy(pairEntry.email, pairEntry.socketId);
 
                 createMatch(
                     room,
