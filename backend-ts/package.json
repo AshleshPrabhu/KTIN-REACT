@@ -6,6 +6,7 @@
         "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
         "build": "npm run clean && npm run postinstall && npm run db:generate && npm install && tsc ",
         "clean": "rm -rf dist",
+        "prestart": "tsc",
         "start": "node dist/index.js",
         "start:prod": "NODE_ENV=production node dist/index.js",
         "postinstall": "npm install --save-dev @types/express @types/jsonwebtoken @types/bcryptjs @types/cookie-parser @types/cors @types/node @types/multer @types/express-rate-limit @types/socket.io",

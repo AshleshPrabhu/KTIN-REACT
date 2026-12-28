@@ -16,6 +16,8 @@ const io = new Server(server, {
 
 registerSocketHandlers(io);
 
+console.log('Express trust proxy setting:', app.get('trust proxy'));
+
 server.listen(env.PORT || 3000, () => {
     console.log(`Server is running at port ${env.PORT || 8000}`);
 });
