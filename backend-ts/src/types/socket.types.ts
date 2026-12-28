@@ -1,15 +1,49 @@
+export interface AuthenticatedSocketData {
+    userId: string;
+    email: string;
+    name: string;
+}
+
+export type SocketErrorCode = 'INVALID_PAYLOAD' | 'UNAUTHORIZED' | 'FORBIDDEN';
+
+export interface SocketErrorEventPayload {
+    event: string;
+    code: SocketErrorCode;
+    message: string;
+}
+
+export type SdpType = 'offer' | 'answer' | 'pranswer' | 'rollback';
+
+export interface SanitizedSdpPayload {
+    type: SdpType;
+    sdp?: string;
+}
+
+export interface SanitizedIceCandidatePayload {
+    candidate: string;
+    sdpMid?: string | null;
+    sdpMLineIndex?: number | null;
+    usernameFragment?: string | null;
+}
+
+export interface SanitizedChatMessagePayload {
+    text: string;
+    time: string;
+    sender: 'remote';
+}
+
 export interface SocketErrorPayload {
     message?: string;
 }
 
 export interface CallOfferPayload {
     to: string;
-    offer: unknown;
+    offer: SanitizedSdpPayload;
 }
 
 export interface CallAnswerPayload {
     to: string;
-    ans: unknown;
+    ans: SanitizedSdpPayload;
 }
 
 export interface TargetSocketPayload {
@@ -17,18 +51,21 @@ export interface TargetSocketPayload {
 }
 
 export interface IceCandidatePayload {
-    candidate: unknown;
+    candidate: SanitizedIceCandidatePayload;
     to: string;
 }
 
 export interface MessageSendPayload {
     to: string;
-    message: unknown;
+    message: {
+        text: string;
+        time?: string;
+    };
 }
 
 export interface MediaPermissionDeniedPayload {
     to?: string;
-    room?: string;
+    room: string;
 }
 
 export interface SkipPayload {
@@ -41,13 +78,13 @@ export interface LeaveRoomPayload {
 }
 
 export interface BrowserClosingPayload {
-    user: string;
+    user?: string;
     remote?: string;
     room: string;
 }
 
 export interface DisconnectCallPayload {
-    user: string;
+    user?: string;
     remote?: string;
     room: string;
     isReload?: boolean;

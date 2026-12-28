@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../context/SocketProvider';
 import CallControls from '../components/room/CallControls';
 import ChatPanel from '../components/room/ChatPanel';
@@ -13,6 +13,12 @@ import type { RemoteUser } from '../types/room';
 function Room() {
     const socket = useSocket();
     const { user } = useCurrentUser();
+
+    useEffect(() => {
+        if (user && socket && !socket.connected) {
+            socket.connect();
+        }
+    }, [user, socket]);
 
     const [isWaitingForPair, setIsWaitingForPair] = useState(false);
     const [isStart, setIsStart] = useState(false);
