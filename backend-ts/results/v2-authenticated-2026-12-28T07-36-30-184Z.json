@@ -1,0 +1,77 @@
+{
+  "metadata": {
+    "date": "2026-12-28T07:36:30.184Z",
+    "target": "http://localhost:3000",
+    "node": "v24.24.0",
+    "platform": "win32",
+    "architecture": "x64",
+    "cpuCount": 4,
+    "cpuModel": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+    "memoryGb": 7.7,
+    "configuration": {
+      "runs": 5,
+      "signalingRuns": 10,
+      "concurrentUsers": 20,
+      "loadLevels": [
+        10
+      ],
+      "loadSeconds": 2,
+      "messageIntervalMs": 50,
+      "benchmarkMode": true,
+      "databaseRouteTested": false
+    }
+  },
+  "records": [
+    {
+      "name": "connect",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:36:09.573Z",
+      "durationMs": 69.15,
+      "result": "n=5 min=4.00 mean=13.53 p50=4.44 p95=50.24 p99=50.24 max=50.24 (ms)"
+    },
+    {
+      "name": "matchmaking (sequential)",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:36:10.663Z",
+      "durationMs": 73.52,
+      "result": "n=5 min=0.65 mean=1.30 p50=1.02 p95=2.04 p99=2.04 max=2.04 (ms)"
+    },
+    {
+      "name": "signaling + events",
+      "status": "FAIL",
+      "startedAt": "2026-12-28T07:36:11.746Z",
+      "durationMs": 5182.95,
+      "error": "timeout: skip"
+    },
+    {
+      "name": "disconnect auto-skip",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:36:17.938Z",
+      "durationMs": 10.99,
+      "result": "notified in 0.45ms"
+    },
+    {
+      "name": "concurrent matchmaking",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:36:18.955Z",
+      "durationMs": 5056.49,
+      "result": "paired 20/20, n=20 min=4.34 mean=8.61 p50=8.12 p95=13.17 p99=13.33 max=13.33 (ms)"
+    },
+    {
+      "name": "  20 users",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:36:25.051Z",
+      "durationMs": 4114.22,
+      "result": "delivered 0/320, 0 msg/s, no samples"
+    }
+  ],
+  "rawOutput": [
+    "connect: n=5 min=4.00 mean=13.53 p50=4.44 p95=50.24 p99=50.24 max=50.24 (ms)",
+    "matchmaking (sequential): n=5 min=0.65 mean=1.30 p50=1.02 p95=2.04 p99=2.04 max=2.04 (ms)",
+    "signaling + events: FAILED (timeout: skip)",
+    "disconnect auto-skip: notified in 0.45ms",
+    "concurrent matchmaking: paired 20/20, n=20 min=4.34 mean=8.61 p50=8.12 p95=13.17 p99=13.33 max=13.33 (ms)",
+    "load ramp (20 msg/s per pair, 2s each):",
+    "  20 users: delivered 0/320, 0 msg/s, no samples"
+  ]
+}
