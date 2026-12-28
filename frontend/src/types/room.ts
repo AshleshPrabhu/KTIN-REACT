@@ -1,9 +1,3 @@
-declare global {
-    interface Window {
-        pendingIceCandidates?: RTCIceCandidateInit[];
-    }
-}
-
 export type Message = {
     text: string;
     time: string;
@@ -49,26 +43,31 @@ export interface IncomingCallPayload {
     id: string;
     offer: RTCSessionDescriptionInit;
     email: string;
+    sessionId?: string;
 }
 
 export interface CallAcceptedPayload {
     id: string;
     ans: RTCSessionDescriptionInit;
     email: string;
+    sessionId?: string;
 }
 
 export interface NegotiationNeededPayload {
     id: string;
     offer: RTCSessionDescriptionInit;
     email: string;
+    sessionId?: string;
 }
 
 export interface NegotiationFinalPayload {
     ans: RTCSessionDescriptionInit;
+    sessionId?: string;
 }
 
 export interface IceCandidateEventPayload {
     candidate: RTCIceCandidateInit;
+    sessionId?: string;
 }
 
 export interface MessageReceivePayload {
@@ -77,11 +76,13 @@ export interface MessageReceivePayload {
 
 export interface SkipEventPayload {
     room: string;
+    sessionId?: string;
 }
 
 export interface MediaPermissionDeniedRemotePayload {
     message: string;
     room: string;
+    sessionId?: string;
 }
 
 export interface AutoSkipPayload {

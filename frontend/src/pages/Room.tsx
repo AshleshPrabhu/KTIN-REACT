@@ -74,7 +74,6 @@ function Room() {
         clearMessages,
         stopMediaTracks,
         clearVideoElements,
-        disconnectPeerSafely,
         resetCallStorage,
     });
 

@@ -58,7 +58,7 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { to, room } = validation.value;
+            const { to, room, sessionId } = validation.value;
             if (!getMatchByRoom(room)) {
                 return;
             }
@@ -90,6 +90,7 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 io.to(membership.peerSocket.id).emit('media:permission:denied:remote', {
                     message: 'Other user denied camera/microphone access',
                     room,
+                    sessionId,
                 });
             }
         } catch (error) {
@@ -111,7 +112,7 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
                 return;
             }
 
-            const { to, room } = validation.value;
+            const { to, room, sessionId } = validation.value;
             if (!getMatchByRoom(room)) {
                 return;
             }
@@ -138,9 +139,9 @@ export function registerLifecycleHandlers(io: Server, socket: Socket): void {
 
             console.log('Skip call received for:', membership.peer?.socketId, 'in room:', room);
 
-            socket.emit('skip', { room });
+            socket.emit('skip', { room, sessionId });
             if (membership.peerSocket) {
-                io.to(membership.peerSocket.id).emit('skip', { room });
+                io.to(membership.peerSocket.id).emit('skip', { room, sessionId });
             }
         } catch (error) {
             console.error('Error in skip handler:', error);

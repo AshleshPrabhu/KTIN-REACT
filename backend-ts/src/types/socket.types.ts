@@ -39,20 +39,24 @@ export interface SocketErrorPayload {
 export interface CallOfferPayload {
     to: string;
     offer: SanitizedSdpPayload;
+    sessionId?: string;
 }
 
 export interface CallAnswerPayload {
     to: string;
     ans: SanitizedSdpPayload;
+    sessionId?: string;
 }
 
 export interface TargetSocketPayload {
     to: string;
+    sessionId?: string;
 }
 
 export interface IceCandidatePayload {
     candidate: SanitizedIceCandidatePayload;
     to: string;
+    sessionId?: string;
 }
 
 export interface MessageSendPayload {
@@ -66,11 +70,13 @@ export interface MessageSendPayload {
 export interface MediaPermissionDeniedPayload {
     to?: string;
     room: string;
+    sessionId?: string;
 }
 
 export interface SkipPayload {
     to?: string;
     room: string;
+    sessionId?: string;
 }
 
 export interface LeaveRoomPayload {

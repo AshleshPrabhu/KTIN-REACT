@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Socket } from 'socket.io-client';
 import peer from '../../service/peer';
+import { stopStreamTracksOnce } from '../../service/callSession';
 import type { RemoteUser, User } from '../types/room';
 
 interface UseCallCleanupOptions {
@@ -12,17 +13,6 @@ interface UseCallCleanupOptions {
     remoteStream: MediaStream | null;
     videoRef: MutableRefObject<HTMLVideoElement | null>;
     myVideoRef: MutableRefObject<HTMLVideoElement | null>;
-}
-
-function stopStreamTracks(stream: MediaStream | null) {
-    if (!stream) return;
-    stream.getTracks().forEach((track) => {
-        try {
-            track.stop();
-        } catch (error) {
-            console.error('Error stopping track:', error);
-        }
-    });
 }
 
 export function useCallCleanup({
@@ -76,9 +66,9 @@ export function useCallCleanup({
     }, []);
 
     const stopMediaTracks = useCallback((includeRemote = true) => {
-        stopStreamTracks(myStreamRef.current);
+        stopStreamTracksOnce(myStreamRef.current);
         if (includeRemote) {
-            stopStreamTracks(remoteStreamRef.current);
+            stopStreamTracksOnce(remoteStreamRef.current);
         }
     }, []);
 
@@ -123,7 +113,6 @@ export function useCallCleanup({
         stopMediaTracks(true);
         clearVideoElements({ clearLocal: true });
         disconnectPeerSafely();
-        window.pendingIceCandidates = [];
 
         if (currentRemoteUser && room && currentSocket?.connected) {
             try {

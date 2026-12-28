@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { Dispatch, MouseEvent, SetStateAction } from 'react';
 import type { Socket } from 'socket.io-client';
 import { toast } from 'sonner';
+import { initializePeerBeforeQueue } from '../../service/callSession';
 import peer from '../../service/peer';
 import type {
     AutoSkipPayload,
@@ -91,7 +92,7 @@ export function useMatchmaking({
     }, [setIsWaitingForPair, setIsStart, setIspeer, resetMessages]);
 
     const handleStartStop = useCallback(
-        (e: MouseEvent<HTMLButtonElement>) => {
+        async (e: MouseEvent<HTMLButtonElement>) => {
             try {
                 e.preventDefault();
 
@@ -148,12 +149,14 @@ export function useMatchmaking({
 
                     clearMessages();
 
-                    const peerConnection = peer.getPeer();
-                    if (!peerConnection) {
-                        peer.init();
-                    }
-
-                    socket?.emit('add:queue', user);
+                    if (!socket) return;
+                    await initializePeerBeforeQueue(
+                        () => {
+                            const existingPeer = peer.getPeer();
+                            return existingPeer ? Promise.resolve(existingPeer) : peer.init();
+                        },
+                        () => socket.emit('add:queue', user)
+                    );
                 }
             } catch (error) {
                 console.error('Error in handleStartStop:', error);
@@ -195,14 +198,19 @@ export function useMatchmaking({
 
             if (currentSkipStatus !== 'true') {
                 const room = localStorage.getItem('room');
-                socket?.emit('skip', { to: remoteUser?.id, room });
+                socket?.emit('skip', {
+                    to: remoteUser?.id,
+                    room,
+                    sessionId: peer.getSessionId() ?? undefined,
+                });
             }
         },
         [remoteUser, socket]
     );
 
     const handleSkipFn = useCallback(
-        ({ room }: SkipEventPayload) => {
+        ({ room, sessionId }: SkipEventPayload) => {
+            if (sessionId && !peer.isSessionActive(sessionId)) return;
             localStorage.removeItem('num');
             const skip = localStorage.getItem('skip');
 
@@ -224,11 +232,19 @@ export function useMatchmaking({
                 setIspeer(true);
                 resetMessages();
 
-                scheduleTimeout(() => {
-                    peer.init();
-                    localStorage.setItem('skip', 'false');
-                    socket?.emit('add:queue', { ...userRef.current });
-                }, 1000);
+                void initializePeerBeforeQueue(
+                    () => peer.init(),
+                    () => {
+                        localStorage.setItem('skip', 'false');
+                        const currentUser = userRef.current;
+                        if (currentUser) {
+                            socket?.emit('add:queue', { ...currentUser });
+                        }
+                    }
+                ).catch((error) => {
+                    console.error('Failed to initialize peer after skip:', error);
+                    toast.error('Unable to restart the call. Please try again.');
+                });
             }
         },
         [
@@ -242,7 +258,6 @@ export function useMatchmaking({
             setIsStart,
             setIspeer,
             resetMessages,
-            scheduleTimeout,
         ]
     );
 
@@ -289,7 +304,6 @@ export function useMatchmaking({
     );
 
     const handleRoomJoin = useCallback(() => {
-        // Preserves existing listener registration.
     }, []);
 
     const handleUserJoin = useCallback(
@@ -305,6 +319,8 @@ export function useMatchmaking({
     );
 
     const handleError = useCallback(() => {
+        stopMediaTracks(true);
+        clearVideoElements({ clearLocal: true, reloadRemote: true });
         detachPeerListeners();
         disconnectPeerSafely();
         localStorage.removeItem('num');
@@ -318,6 +334,8 @@ export function useMatchmaking({
     }, [
         socket,
         user,
+        stopMediaTracks,
+        clearVideoElements,
         detachPeerListeners,
         disconnectPeerSafely,
         setMyStream,
