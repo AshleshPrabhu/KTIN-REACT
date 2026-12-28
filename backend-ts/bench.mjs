@@ -1,29 +1,12 @@
 import { io } from 'socket.io-client';
-import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, writeFileSync } from 'fs';
 import os from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 const URL = process.env.URL || 'http://localhost:3000';
-const benchTokenInput = process.env.BENCH_TOKEN?.trim();
-if (!benchTokenInput) {
-    console.error('BENCH_TOKEN is required to authenticate benchmark Socket.IO clients.');
-    process.exit(1);
-}
-let BENCH_TOKENS;
-try {
-    const tokenSource = benchTokenInput.startsWith('@')
-        ? readFileSync(resolve(benchTokenInput.slice(1)), 'utf8')
-        : benchTokenInput;
-    BENCH_TOKENS = [...new Set(tokenSource.split(/[,\r\n]+/).map((token) => token.trim()).filter(Boolean))];
-} catch (error) {
-    console.error(
-        `Unable to read BENCH_TOKEN token list: ${error instanceof Error ? error.message : error}`
-    );
-    process.exit(1);
-}
-if (!BENCH_TOKENS.length) {
-    console.error('BENCH_TOKEN must contain at least one JWT.');
+if (process.env.BENCHMARK_MODE !== 'true') {
+    console.error('Set BENCHMARK_MODE=true to run the local synthetic-identity benchmark.');
     process.exit(1);
 }
 
@@ -33,7 +16,7 @@ const all = new Set();
 const lines = [];
 const records = [];
 const log = (line) => { console.log(line); lines.push(line); };
-let nextTokenIndex = 0;
+let nextBenchmarkUserId = 0;
 
 const RUNS = Number(process.env.RUNS || 100);
 const SIGNALING_RUNS = Number(process.env.SIGNALING_RUNS || 200);
@@ -44,18 +27,6 @@ const LOAD_LEVELS = (process.env.LOAD_LEVELS || '100,250,500,1000')
     .filter((n) => Number.isFinite(n) && n > 0);
 const LOAD_SECONDS = Number(process.env.LOAD_SECONDS || 10);
 const MESSAGE_INTERVAL_MS = Number(process.env.MESSAGE_INTERVAL_MS || 50);
-const requiredTokenCount = Math.max(
-    RUNS * 2,
-    CONCURRENT_USERS,
-    ...LOAD_LEVELS.map((n) => n * 2),
-    2
-);
-if (BENCH_TOKENS.length < requiredTokenCount) {
-    console.error(
-        `BENCH_TOKEN provides ${BENCH_TOKENS.length} distinct JWTs; this configuration needs at least ${requiredTokenCount} for separate authenticated users.`
-    );
-    process.exit(1);
-}
 
 const wait = (s, ev, ms = 5000) => new Promise((res, rej) => {
     const h = (d) => { clearTimeout(t); res(d ?? true); };
@@ -63,11 +34,15 @@ const wait = (s, ev, ms = 5000) => new Promise((res, rej) => {
     s.once(ev, h);
 });
 const connect = async () => {
-    const token = BENCH_TOKENS[nextTokenIndex++ % BENCH_TOKENS.length];
+    nextBenchmarkUserId++;
+    if (nextBenchmarkUserId > 9999) {
+        throw new Error('Benchmark user ID limit exceeded (9999).');
+    }
+    const benchmarkUserId = `benchmark-user-${String(nextBenchmarkUserId).padStart(4, '0')}`;
     const s = io(URL, {
         transports: ['websocket'],
         forceNew: true,
-        extraHeaders: { Cookie: `token=${token}` },
+        extraHeaders: { 'x-benchmark-user-id': benchmarkUserId },
     });
     all.add(s);
     await wait(s, 'connect');
@@ -152,7 +127,7 @@ await test('matchmaking (sequential)', async () => {
         const a = await user(), b = await user();
         const found = Promise.all([wait(a, 'pair:found'), wait(b, 'pair:found')]);
         const t = now();
-        b.emit('find:pair', { email: b.email });
+        b.emit('find:pair', {});
         await found;
         x.push(now() - t);
     }
@@ -161,7 +136,7 @@ await test('matchmaking (sequential)', async () => {
 
 await test('signaling + events', async () => {
     const match = await pair();
-    const { a, b, room } = match;
+    const { a, b } = match;
     await joinPairRoom(match);
     const cases = {
         offer: ['user:call', { to: b.id, offer: { type: 'offer' } }, 'incomming:call'],
@@ -173,7 +148,6 @@ await test('signaling + events', async () => {
         ],
         chat: ['message:send', { to: b.id, message: { text: 'hi' } }, 'message:receive'],
         typing: ['typing', { to: b.id }, 'typing'],
-        skip: ['skip', { to: b.id, room }, 'skip'],
     };
     let out = '';
     for (const [name, [ev, payload, inEv]] of Object.entries(cases)) {
@@ -181,6 +155,21 @@ await test('signaling + events', async () => {
         for (let i = 0; i < SIGNALING_RUNS; i++) x.push(await timed(a, ev, payload, b, inEv));
         out += `\n  ${name}: ${stats(x)}`;
     }
+    const skipSamples = [];
+    for (let i = 0; i < SIGNALING_RUNS; i++) {
+        const skipMatch = await pair();
+        await joinPairRoom(skipMatch);
+        skipSamples.push(
+            await timed(
+                skipMatch.a,
+                'skip',
+                { to: skipMatch.b.id, room: skipMatch.room },
+                skipMatch.b,
+                'skip'
+            )
+        );
+    }
+    out += `\n  skip: ${stats(skipSamples)}`;
     return out;
 });
 
@@ -213,6 +202,7 @@ for (const n of LOAD_LEVELS) {
         const pairs = [], x = [];
         let sent = 0;
         for (let i = 0; i < n; i++) pairs.push(await pair());
+        await Promise.all(pairs.map(joinPairRoom));
         pairs.forEach(({ b }) => b.on('message:receive', ({ message }) => {
             const sentAt = Number(message?.text);
             if (Number.isFinite(sentAt)) x.push(now() - sentAt);
@@ -265,7 +255,7 @@ const metadata = {
         loadLevels: LOAD_LEVELS,
         loadSeconds: LOAD_SECONDS,
         messageIntervalMs: MESSAGE_INTERVAL_MS,
-        benchmarkTokenCount: BENCH_TOKENS.length,
+        benchmarkMode: true,
         databaseRouteTested: Boolean(process.env.TOKEN),
     },
 };

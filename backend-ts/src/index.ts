@@ -18,6 +18,19 @@ registerSocketHandlers(io);
 
 console.log('Express trust proxy setting:', app.get('trust proxy'));
 
-server.listen(env.PORT || 3000, () => {
+const benchmarkMode = process.env.BENCHMARK_MODE === 'true';
+if (benchmarkMode && process.env.NODE_ENV === 'production') {
+    throw new Error('BENCHMARK_MODE cannot be enabled in production.');
+}
+if (benchmarkMode) {
+    console.warn('BENCHMARK_MODE enabled: local synthetic identities only');
+}
+
+const onListening = () => {
     console.log(`Server is running at port ${env.PORT || 8000}`);
-});
+};
+if (benchmarkMode) {
+    server.listen(Number(env.PORT || 3000), '127.0.0.1', onListening);
+} else {
+    server.listen(env.PORT || 3000, onListening);
+}

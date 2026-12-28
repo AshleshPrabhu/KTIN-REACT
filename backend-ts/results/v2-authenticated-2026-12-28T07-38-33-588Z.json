@@ -1,0 +1,77 @@
+{
+  "metadata": {
+    "date": "2026-12-28T07:38:33.588Z",
+    "target": "http://localhost:3000",
+    "node": "v24.24.0",
+    "platform": "win32",
+    "architecture": "x64",
+    "cpuCount": 4,
+    "cpuModel": "11th Gen Intel(R) Core(TM) i3-1115G4 @ 3.00GHz",
+    "memoryGb": 7.7,
+    "configuration": {
+      "runs": 5,
+      "signalingRuns": 10,
+      "concurrentUsers": 20,
+      "loadLevels": [
+        10
+      ],
+      "loadSeconds": 2,
+      "messageIntervalMs": 50,
+      "benchmarkMode": true,
+      "databaseRouteTested": false
+    }
+  },
+  "records": [
+    {
+      "name": "connect",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:38:18.143Z",
+      "durationMs": 42.41,
+      "result": "n=5 min=3.02 mean=8.39 p50=3.21 p95=29.41 p99=29.41 max=29.41 (ms)"
+    },
+    {
+      "name": "matchmaking (sequential)",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:38:19.201Z",
+      "durationMs": 51.08,
+      "result": "n=5 min=0.42 mean=0.67 p50=0.48 p95=1.52 p99=1.52 max=1.52 (ms)"
+    },
+    {
+      "name": "signaling + events",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:38:20.255Z",
+      "durationMs": 103.87,
+      "result": "\n  offer: n=10 min=0.22 mean=0.30 p50=0.25 p95=0.67 p99=0.67 max=0.67 (ms)\n  answer: n=10 min=0.20 mean=0.27 p50=0.26 p95=0.33 p99=0.33 max=0.33 (ms)\n  ice: n=10 min=0.14 mean=0.18 p50=0.15 p95=0.33 p99=0.33 max=0.33 (ms)\n  chat: n=10 min=0.23 mean=0.36 p50=0.25 p95=0.98 p99=0.98 max=0.98 (ms)\n  typing: n=10 min=0.15 mean=0.20 p50=0.18 p95=0.33 p99=0.33 max=0.33 (ms)\n  skip: n=10 min=0.31 mean=0.43 p50=0.43 p95=0.53 p99=0.53 max=0.53 (ms)"
+    },
+    {
+      "name": "disconnect auto-skip",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:38:21.371Z",
+      "durationMs": 10.41,
+      "result": "notified in 0.47ms"
+    },
+    {
+      "name": "concurrent matchmaking",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:38:22.387Z",
+      "durationMs": 5051.63,
+      "result": "paired 20/20, n=20 min=2.28 mean=2.59 p50=2.48 p95=3.17 p99=3.26 max=3.26 (ms)"
+    },
+    {
+      "name": "  20 users",
+      "status": "PASS",
+      "startedAt": "2026-12-28T07:38:28.455Z",
+      "durationMs": 4101.16,
+      "result": "delivered 360/360, 180 msg/s, n=360 min=0.41 mean=2.74 p50=2.61 p95=5.38 p99=6.04 max=6.30 (ms)"
+    }
+  ],
+  "rawOutput": [
+    "connect: n=5 min=3.02 mean=8.39 p50=3.21 p95=29.41 p99=29.41 max=29.41 (ms)",
+    "matchmaking (sequential): n=5 min=0.42 mean=0.67 p50=0.48 p95=1.52 p99=1.52 max=1.52 (ms)",
+    "signaling + events: \n  offer: n=10 min=0.22 mean=0.30 p50=0.25 p95=0.67 p99=0.67 max=0.67 (ms)\n  answer: n=10 min=0.20 mean=0.27 p50=0.26 p95=0.33 p99=0.33 max=0.33 (ms)\n  ice: n=10 min=0.14 mean=0.18 p50=0.15 p95=0.33 p99=0.33 max=0.33 (ms)\n  chat: n=10 min=0.23 mean=0.36 p50=0.25 p95=0.98 p99=0.98 max=0.98 (ms)\n  typing: n=10 min=0.15 mean=0.20 p50=0.18 p95=0.33 p99=0.33 max=0.33 (ms)\n  skip: n=10 min=0.31 mean=0.43 p50=0.43 p95=0.53 p99=0.53 max=0.53 (ms)",
+    "disconnect auto-skip: notified in 0.47ms",
+    "concurrent matchmaking: paired 20/20, n=20 min=2.28 mean=2.59 p50=2.48 p95=3.17 p99=3.26 max=3.26 (ms)",
+    "load ramp (20 msg/s per pair, 2s each):",
+    "  20 users: delivered 360/360, 180 msg/s, n=360 min=0.41 mean=2.74 p50=2.61 p95=5.38 p99=6.04 max=6.30 (ms)"
+  ]
+}
